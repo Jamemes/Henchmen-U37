@@ -5,7 +5,7 @@ cd /d "%~dp0"
 
 echo === Henchmen-U37 one-time source import ===
 if "%~1"=="" (
-  echo Usage: IMPORT_BUILD_TO_MAIN.bat "C:\path\to\Henchmen-U37-0.10.13-alpha.zip"
+  echo Usage: IMPORT_BUILD_TO_MAIN.bat "C:\path\to\Henchmen-U37-0.10.14-alpha.zip"
   pause
   exit /b 2
 )
@@ -36,7 +36,7 @@ if /i not "%BRANCH%"=="main" (
 
 set "STAGE=%TEMP%\Henchmen-U37-import-%RANDOM%-%RANDOM%"
 mkdir "%STAGE%" >nul 2>&1
-powershell -NoProfile -ExecutionPolicy Bypass -Command "Expand-Archive -LiteralPath '%ZIP%' -DestinationPath '%STAGE%' -Force"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Expand-Archive -LiteralPath $env:ZIP -DestinationPath $env:STAGE -Force"
 if errorlevel 1 (
   echo Failed to extract ZIP.
   rmdir /s /q "%STAGE%" 2>nul
@@ -51,7 +51,7 @@ if not exist "%STAGE%\Henchmen-U37\mod.txt" (
 )
 
 echo.
-echo The following operation copies the complete mod into this repository.
+echo This imports the complete 0.10.14-alpha mod source into this repository.
 echo Existing tracked project files with matching names will be replaced.
 choice /C YN /N /M "Continue? [Y/N] "
 if errorlevel 2 (
@@ -71,7 +71,7 @@ rmdir /s /q "%STAGE%" 2>nul
 git add -A
 git diff --cached --quiet
 if errorlevel 1 (
-  git commit -m "Import Henchmen-U37 0.10.13-alpha source"
+  git commit -m "Import Henchmen-U37 0.10.14-alpha source"
   if errorlevel 1 (
     echo Commit failed.
     pause
@@ -89,6 +89,6 @@ if errorlevel 1 (
 )
 
 echo.
-echo Full 0.10.13-alpha source was pushed to origin/main.
+echo Full 0.10.14-alpha source was pushed to origin/main.
 echo Other PCs can now clone the repository and use UPDATE_MOD.bat.
 pause
