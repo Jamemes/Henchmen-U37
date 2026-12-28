@@ -1,50 +1,48 @@
 # Henchmen-U37
 
-**Current build: 0.10.13-alpha**  
-Target: PAYDAY 2 Update 37.1 + SuperBLT.
+**Build to import:** 0.10.13-alpha  
+**Target:** PAYDAY 2 Update 37.1 + SuperBLT.
 
-This repository publishes tested source snapshots and a one-command updater. The complete mod source is included in the release archive under `releases/`.
+## One-time bootstrap
 
-## One-time setup
+The repository has been created, but the complete 0.10.13 source snapshot still needs to be imported once. The GitHub connection used to prepare this repository can write text and Git objects, but cannot upload a large ZIP release asset directly.
 
-1. Install Git for Windows.
-2. Clone this repository somewhere outside the game's `mods` folder:
-
-   ```powershell
-   git clone https://github.com/Jamemes/Henchmen-U37.git
-   cd Henchmen-U37
-   ```
-
-3. Run `UPDATE_MOD.bat`. It pulls the newest `main` and installs the release into `PAYDAY 2/mods/Henchmen-U37`. Pass the game folder as an argument if it is not detected automatically:
+1. Download the verified build archive once: [Henchmen-U37-0.10.13-alpha.zip](https://github.com/Jamemes/Henchmen-U37).
+2. Open your PAYDAY 2 installation folder, then `mods`.
+3. Clone this repository directly as the mod folder:
 
    ```powershell
-   .\UPDATE_MOD.bat "C:\Program Files (x86)\Steam\steamapps\common\PAYDAY 2"
+   git clone https://github.com/Jamemes/Henchmen-U37.git Henchmen-U37
    ```
 
-## Updating
+4. Put the downloaded ZIP somewhere convenient, open `mods\Henchmen-U37`, and run:
 
-Run `UPDATE_MOD.bat` again. It performs `git pull --ff-only`, stages the new package, then replaces the installed mod. You do not need to manually download or extract release archives.
+   ```powershell
+   .\IMPORT_BUILD_TO_MAIN.bat "C:\path\to\Henchmen-U37-0.10.13-alpha.zip"
+   ```
 
-## Manual source access
+The script extracts the mod into the repository root, commits the complete source snapshot, and pushes it to `main`. Review the files before confirming the commit.
 
-The package contains the full `Henchmen-U37/` source folder. Extract it with Windows `tar.exe`:
+## Later updates
+
+After the first import, updates are simple:
 
 ```powershell
-tar -xJf .\releases\Henchmen-U37-0.10.13-alpha.tar.xz
+cd "PAYDAY 2\mods\Henchmen-U37"
+git pull --ff-only
 ```
 
-## Validation for 0.10.13-alpha
+Or run `UPDATE_MOD.bat` from the mod folder. No more ZIP downloads are needed after the one-time bootstrap.
+
+## Current repository state
+
+Until the one-time import is run, this repository contains the Git bootstrap and project documentation, **not the full playable mod source**. Do not treat the current `main` checkout as an installable release before the import succeeds.
+
+## Validation of build 0.10.13-alpha
 
 - 38 Lua files parsed with zero syntax errors.
-- 14 standalone regression test files pass (including compatibility guards for Update 37.1 APIs).
-- Archive integrity verified.
-- SHA-256: `3232c756f7c26e688467ac7f8a1277213be5e723968859ddf7cd5908b4813977`
+- 15 standalone regression harnesses passed.
+- ZIP archive integrity verified.
+- Build SHA-256: `c9b8f5ca47c08dbbe0527521e6821fcb4b712f1c9205b6756239272371e31a12`
 
-These checks are static/mocked checks. PAYDAY 2 itself has not been launched here. The UI rendering, live inventory callbacks, 3D preview, in-heist behavior, three-bot spawning and multiplayer synchronization still require in-game testing. This remains an alpha build; back up your save files and avoid public multiplayer until those paths are tested.
-
-## Repository layout
-
-- `releases/` — complete versioned source archives.
-- `UPDATE_MOD.bat` — pull and install latest main build.
-- `CHANGELOG.md` — release notes.
-- `VALIDATION.md` — what was and was not verified.
+These are static and mocked checks. PAYDAY 2 itself was not launched here. GUI rendering, live inventory callbacks, 3D previews, in-heist behavior, AI weapon behavior and multiplayer synchronization still require in-game testing. This remains an alpha build.
