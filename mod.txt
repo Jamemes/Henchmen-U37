@@ -1,0 +1,35 @@
+{
+    "name": "Henchmen U37",
+    "description": "Original PAYDAY 2 Crew Management interface ported to Update 37.1 with version-checked compatibility shims, three independent AI profiles, 3D previews, crafted weapons, masks, armor variants, skills and abilities.",
+    "author": "Jamemes",
+    "version": "0.10.13-alpha",
+    "blt_version": 2,
+    "hooks": [
+        {"hook_id":"lib/managers/blackmarketmanager","script_path":"hooks/blackmarketmanager.lua"},
+        {"hook_id":"lib/managers/playermanager","script_path":"hooks/playermanager.lua"},
+        {"hook_id":"lib/units/interactions/interactionext","script_path":"hooks/crew_interaction.lua"},
+        {"hook_id":"lib/units/player_team/logics/teamailogictravel","script_path":"hooks/crew_inspire.lua"},
+        {"hook_id":"lib/units/weapons/raycastweaponbase","script_path":"hooks/crew_scavenge.lua"},
+        {"hook_id":"lib/units/player_team/teamaimovement","script_path":"hooks/teamai_counterstrike.lua"},
+        {"hook_id":"lib/tweak_data/upgradestweakdata","script_path":"hooks/upgradestweakdata.lua"},
+        {"hook_id":"lib/units/player_team/teamaidamage","script_path":"hooks/teamai_damage.lua"},
+        {"hook_id":"lib/units/player_team/teamaibase","script_path":"hooks/teamaibase.lua"},
+        {"hook_id":"lib/units/beings/player/playermovement","script_path":"hooks/playermovement.lua"},
+        {"hook_id":"lib/units/enemies/cop/copdamage","script_path":"hooks/copdamage.lua"},
+        {"hook_id":"lib/units/weapons/newraycastweaponbase","script_path":"hooks/crew_weapon_bonuses.lua"},
+        {"hook_id":"lib/units/beings/player/states/playerstandard","script_path":"hooks/playerstandard.lua"},
+        {"hook_id":"lib/units/beings/player/playerdamage","script_path":"hooks/playerdamage.lua"},
+        {"hook_id":"lib/managers/menumanager","script_path":"hooks/menumanager.lua"},
+        {"hook_id":"lib/managers/criminalsmanager","script_path":"hooks/criminalsmanager.lua"},
+        {"hook_id":"lib/units/player_team/teamaiinventory","script_path":"hooks/teamaiinventory.lua"},
+        {"hook_id":"lib/units/weapons/newnpcraycastweaponbase","script_path":"hooks/newnpcraycastweaponbase.lua"},
+        {"hook_id":"lib/managers/group_ai_states/groupaistatebase","script_path":"hooks/groupaistatebase.lua"},
+        {"hook_id":"lib/network/handlers/unitnetworkhandler","script_path":"hooks/unitnetworkhandler.lua"},
+        {"hook_id":"lib/managers/menu/menuscenemanager","script_path":"hooks/menuscenemanager.lua"},
+        {"hook_id":"lib/managers/menu/menucomponentmanager","script_path":"hooks/menucomponentmanager.lua"}
+    ],
+    "localization": [
+        {"file":"loc/english.txt","language":"english"},
+        {"file":"loc/russian.txt","language":"russian"}
+    ]
+}
