@@ -5,9 +5,9 @@
 
 ## One-time bootstrap
 
-The repository has been created, but the complete 0.10.13 source snapshot still needs to be imported once. The GitHub connection used to prepare this repository can write text and Git objects, but cannot upload a large ZIP release asset directly.
+The repository is ready for source control, but the full 0.10.13 source snapshot still needs to be imported once. The connected GitHub interface can write text and Git objects, but cannot upload a large ZIP release asset directly.
 
-1. Download the verified build archive once: [Henchmen-U37-0.10.13-alpha.zip](https://github.com/Jamemes/Henchmen-U37).
+1. Download the verified build archive from the build link supplied with this handoff: `Henchmen-U37-0.10.13-alpha.zip`.
 2. Open your PAYDAY 2 installation folder, then `mods`.
 3. Clone this repository directly as the mod folder:
 
@@ -15,13 +15,13 @@ The repository has been created, but the complete 0.10.13 source snapshot still 
    git clone https://github.com/Jamemes/Henchmen-U37.git Henchmen-U37
    ```
 
-4. Put the downloaded ZIP somewhere convenient, open `mods\Henchmen-U37`, and run:
+4. Put the ZIP somewhere convenient, open `mods\Henchmen-U37`, and run:
 
    ```powershell
    .\IMPORT_BUILD_TO_MAIN.bat "C:\path\to\Henchmen-U37-0.10.13-alpha.zip"
    ```
 
-The script extracts the mod into the repository root, commits the complete source snapshot, and pushes it to `main`. Review the files before confirming the commit.
+The script extracts the mod into the repository root, commits the complete source snapshot, and pushes it to `main`. It asks before replacing tracked project files.
 
 ## Later updates
 
@@ -29,14 +29,14 @@ After the first import, updates are simple:
 
 ```powershell
 cd "PAYDAY 2\mods\Henchmen-U37"
-git pull --ff-only
+git pull --ff-only origin main
 ```
 
 Or run `UPDATE_MOD.bat` from the mod folder. No more ZIP downloads are needed after the one-time bootstrap.
 
 ## Current repository state
 
-Until the one-time import is run, this repository contains the Git bootstrap and project documentation, **not the full playable mod source**. Do not treat the current `main` checkout as an installable release before the import succeeds.
+Until the one-time import is run, this repository contains the Git bootstrap and project documentation, **not the full playable mod source**. Do not treat the current `main` checkout as an installable release before the import succeeds. No GitHub Release asset has been published yet.
 
 ## Validation of build 0.10.13-alpha
 
