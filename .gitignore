@@ -1,8 +1,4 @@
-# Local and generated files
-.DS_Store
-Thumbs.db
+temp/
 *.log
 *.tmp
-*.bak
-.vscode/
-.idea/
+*.previous
