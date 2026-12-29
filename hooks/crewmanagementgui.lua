@@ -194,10 +194,12 @@ local function fit_texture(bitmap, target_w, target_h)
 	local texture_width = bitmap:texture_width()
 	local texture_height = bitmap:texture_height()
 	local panel_width, panel_height = bitmap:parent():size()
+	if not texture_width or not texture_height or texture_width <= 0 or texture_height <= 0 then return false end
 
 	target_w = target_w or bitmap:parent():w()
 	target_h = target_h or bitmap:parent():h()
 
+	if not target_w or not target_h or target_w <= 0 or target_h <= 0 then return false end
 	local aspect = target_w / target_h
 	local sw = math.max(texture_width, texture_height * aspect)
 	local sh = math.max(texture_height, texture_width / aspect)
@@ -205,6 +207,7 @@ local function fit_texture(bitmap, target_w, target_h)
 	local dh = texture_height / sh
 
 	bitmap:set_size(math.round(dw * target_w), math.round(dh * target_h))
+	return true
 end
 
 local function select_anim(object, size, instant)
@@ -765,26 +768,75 @@ function CrewManagementGui:add_item(item, no_navigation)
 	}
 end
 
+-- Check the actual Diesel database before requesting custom bitmap assets.
+local function _hu37_icon_available(texture)
+    if not texture or texture == "" then return false end
+    if not DB or type(DB.has) ~= "function" or not Idstring then return true end
+    local ok, found = pcall(function() return DB:has(Idstring("texture"), Idstring(texture)) end)
+    return ok and found == true
+end
+
+HenchmenU37 = HenchmenU37 or {}
+function HenchmenU37.crew_grid_item_icon(item, texture, rect)
+    item.hu37_icon_fallback = item.name_localized
+    if _hu37_icon_available(texture) then
+        item.bitmap_texture = texture
+        item.hu37_texture_rect = rect
+    else
+        item.bitmap_texture = nil
+        item.hu37_texture_rect = nil
+        item.mid_text = {
+            noselected_text = item.name_localized, selected_text = item.name_localized,
+            noselected_color = tweak_data.screen_colors.button_stage_3,
+            selected_color = tweak_data.screen_colors.button_stage_2
+        }
+    end
+end
+
 function CrewManagementGui:_add_bitmap_panel(panel, config, w, h)
 	local rtn = panel:panel({
 		w = self._item_w,
 		h = self._item_h
 	})
 	local item
+	local is_bitmap = false
+	local fallback = type(config) == "table" and config.hu37_fallback_text or config
 
-	if config and type(config) == "table" then
-		item = rtn:bitmap(config)
+	if type(config) == "table" then
+		local bitmap_config = {}
+		for key, value in pairs(config) do
+			if key ~= "hu37_fallback_text" then bitmap_config[key] = value end
+		end
+		if config.hu37_fallback_text == nil then
+			item = rtn:bitmap(bitmap_config)
+			is_bitmap = fit_texture(item, w, h or self._image_max_h)
+		elseif _hu37_icon_available(bitmap_config.texture) then
+			local ok, result = pcall(function() return rtn:bitmap(bitmap_config) end)
+			if ok and result then
+				item = result
+				is_bitmap = fit_texture(item, w, h or self._image_max_h)
+			end
+		end
+		if item and not is_bitmap then
+			rtn:remove(item)
+			item = nil
+		end
+	end
 
-		fit_texture(item, w, h or self._image_max_h)
+	if is_bitmap then
 		item:set_center(rtn:center())
 	else
 		item = rtn:text({
-			text = config or managers.localization:text("menu_crew_none"),
+			text = type(fallback) == "string" and fallback or managers.localization:text("menu_crew_none"),
 			font = medium_font,
 			font_size = medium_font_size
 		})
 
 		make_fine_text(item)
+		if item:w() > self._item_w - 8 and self._item_w > 8 then
+			item:set_font_size(item:font_size() * (self._item_w - 8) / item:w())
+			make_fine_text(item)
+		end
 		item:set_center(rtn:center())
 	end
 
@@ -792,7 +844,7 @@ function CrewManagementGui:_add_bitmap_panel(panel, config, w, h)
 	rtn:set_y(panel:h())
 	panel:set_h(rtn:bottom())
 
-	return rtn, item
+	return rtn, item, is_bitmap
 end
 
 function CrewManagementGui:_add_bitmap_panel_row(panel, config, w, h)
@@ -874,14 +926,15 @@ function CrewManagementGui:create_ability_button(panel, index)
 		texture, texture_rect = tweak_data.hud_icons:get_icon_data(data.icon)
 		text = _hu37_gui_localized(data.name_id, _hu37_gui_localized("hu37_unknown_ability", "Unknown ability"))
 	else
-		texture = "guis/textures/pd2/add_icon"
+		texture = HenchmenU37 and HenchmenU37.crew_empty_icon or nil
 		text = managers.localization:to_upper_text("menu_loadout_empty")
 	end
 
 	return CrewManagementGuiLoadoutItem:new(self, panel, texture and {
 		texture = texture,
-		texture_rect = texture_rect
-	}, text, cat_text, callback(self, self, "open_ability_menu", index), callback(self, self, "previous_ability", index), callback(self, self, "next_ability", index))
+		texture_rect = texture_rect,
+		hu37_fallback_text = text
+	} or text, text, cat_text, callback(self, self, "open_ability_menu", index), callback(self, self, "previous_ability", index), callback(self, self, "next_ability", index))
 end
 
 function CrewManagementGui:create_skill_button(panel, index)
@@ -894,14 +947,15 @@ function CrewManagementGui:create_skill_button(panel, index)
 		texture, texture_rect = tweak_data.hud_icons:get_icon_data(data.icon)
 		text = _hu37_gui_localized(data.name_id, _hu37_gui_localized("hu37_unknown_skill", "Unknown skill"))
 	else
-		texture = "guis/textures/pd2/add_icon"
+		texture = HenchmenU37 and HenchmenU37.crew_empty_icon or nil
 		text = managers.localization:to_upper_text("menu_loadout_empty")
 	end
 
 	return CrewManagementGuiLoadoutItem:new(self, panel, texture and {
 		texture = texture,
-		texture_rect = texture_rect
-	}, text, cat_text, callback(self, self, "open_skill_menu", {
+		texture_rect = texture_rect,
+		hu37_fallback_text = text
+	} or text, text, cat_text, callback(self, self, "open_skill_menu", {
 		"skill",
 		index
 	}), callback(self, self, "previous_skill", index), callback(self, self, "next_skill", index))
@@ -1074,7 +1128,8 @@ CrewManagementGuiLoadoutItem = CrewManagementGuiLoadoutItem or class(CrewManagem
 function CrewManagementGuiLoadoutItem:init(parent, panel, texture, select_text, unselect_text, func_trigger, func_up, func_down)
 	CrewManagementGuiLoadoutItem.super.init(self, parent, func_trigger)
 
-	self._panel, self._item = parent:_add_bitmap_panel(panel, texture)
+	local is_bitmap
+	self._panel, self._item, is_bitmap = parent:_add_bitmap_panel(panel, texture)
 	self._func_up = func_up
 	self._func_down = func_down
 
@@ -1082,7 +1137,7 @@ function CrewManagementGuiLoadoutItem:init(parent, panel, texture, select_text, 
 		table.insert(self.legends, 1, "switch")
 	end
 
-	if type(texture) == "table" then
+	if is_bitmap then
 		self._anim_full_size = {
 			self._item:size()
 		}
@@ -1814,6 +1869,7 @@ function CrewManagementGui:populate_custom(category, henchman_index, definitions
                 equipped_by = assigned[name] ~= henchman_index and assigned[name] or nil,
                 buttons = {equipped and "custom_unselect" or "custom_select"}
             }
+            HenchmenU37.crew_grid_item_icon(data[i], texture, texture_rect)
         end
     end
     local capacity = data.override_slots and data.override_slots[1] * data.override_slots[2] or #list

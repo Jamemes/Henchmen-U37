@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.17-alpha
+
+- Rename the localized start-menu entry to Crew Management and insert it directly after Skills using U37.1's native menu API. Hide the ported root's native rows and background to eliminate overlapping legacy options, while preserving native Back/ESC, inventory visits and normal menu restoration.
+- Register and synchronously retrieve the original ability/skill atlases into the Diesel texture cache before drawing. Retain a single cache reference per texture and use U37's native bitmap texture-rect API for inventory tile cropping. Include the original Empty/add DDS from the supplied guis.zip; provide localized text instead of zero-sized or unavailable images.
+- Match Team AI movement to unskilled U37.1 player walk, run and crouch speeds using the selected armor's actual movement multiplier and equipped weapon category penalty; record the armor independently of the visual model. Preserve enemy movement, navigation links, native animation and synchronization, and do not inherit personal player effects.
+- Add regression tests for native menu insertion and hidden root navigation, icon rendering and texture-cache loading, and all seven armor movement levels. All 24 standalone Lua tests pass; live Diesel rendering and movement testing remain outstanding.
+
 ## 0.10.16-alpha
 
 - Make the stock mask an explicit selectable, persistent `character_locked` loadout option, including switching custom masks back to stock. Resolve the actual crew character's native mask instead of the player's equipped character, and restore default weapon choices without modifying the player's crafted inventory.

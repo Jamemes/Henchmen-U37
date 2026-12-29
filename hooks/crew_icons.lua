@@ -8,7 +8,8 @@ local assets = {
     abilities = {path = "guis/textures/pd2/henchmen_u37/ai_abilities", file = "guis/dlcs/mom/textures/pd2/ai_abilities.dds"},
     skills = {path = "guis/textures/pd2/henchmen_u37/ai_skills", file = "guis/dlcs/mom/textures/pd2/ai_skills.dds"},
     mouse = {path = "guis/textures/pd2/henchmen_u37/mouse_buttons", file = "guis/textures/pd2/mouse_buttons.dds"},
-    menu = {path = "guis/textures/pd2/henchmen_u37/crewmanagement_icon", file = "guis/dlcs/mom/textures/pd2/crewmanagement_icon.dds"}
+    menu = {path = "guis/textures/pd2/henchmen_u37/crewmanagement_icon", file = "guis/dlcs/mom/textures/pd2/crewmanagement_icon.dds"},
+    empty = {path = "guis/textures/pd2/henchmen_u37/add_icon", file = "guis/textures/pd2/add_icon.dds"}
 }
 
 local function _has_texture(path)
@@ -19,23 +20,51 @@ local function _has_texture(path)
     return ok and has == true
 end
 
+-- DB registration exposes the file name but does not populate Diesel 2's
+-- texture cache. U37.1 MenuComponentManager:retrieve_texture delegates to
+-- TextureCache:retrieve(Idstring, "NORMAL"). These five small GUI textures
+-- are shared across menu instances, so retain a single cache reference each
+-- for this Lua/game session. Do not retain another reference on every reopen.
+local cached = {}
+
 local function _register_texture(mod_path, data)
-    if _has_texture(data.path) then return true end
+    if cached[data.path] and _has_texture(data.path) then return true end
     if not Idstring or type(mod_path) ~= "string" then return false end
-    local path = mod_path .. "assets/" .. data.file
-    local file = io.open(path, "rb")
-    if not file then return false end
-    file:close()
 
     local ext, id = Idstring("texture"), Idstring(data.path)
-    local manager = BLT and BLT.AssetManager
-    if manager and type(manager.CreateEntry) == "function" then
-        pcall(function() manager:CreateEntry(id, ext, path) end)
+    if not _has_texture(data.path) then
+        local path = mod_path .. "assets/" .. data.file
+        local file = io.open(path, "rb")
+        if not file then return false end
+        file:close()
+
+        -- SuperBLT-CUS: CreateEntry(path, extension, local file);
+        -- native Diesel: create_entry(extension, path, local file).
+        local manager = BLT and BLT.AssetManager
+        if manager and type(manager.CreateEntry) == "function" then
+            pcall(function() manager:CreateEntry(id, ext, path) end)
+        end
+        if not _has_texture(data.path) and DB and type(DB.create_entry) == "function" then
+            pcall(function() DB:create_entry(ext, id, path) end)
+        end
+        if not _has_texture(data.path) then return false end
+
+        -- The classic BeardLib FileManager uses reload_textures after adding
+        -- texture entries; some older Diesel builds do not export it.
+        if Application and type(Application.reload_textures) == "function" then
+            pcall(function() Application:reload_textures({id}) end)
+        end
     end
-    if not _has_texture(data.path) and DB and type(DB.create_entry) == "function" then
-        pcall(function() DB:create_entry(ext, id, path) end)
-    end
-    return _has_texture(data.path)
+
+    if not TextureCache or type(TextureCache.retrieve) ~= "function" then return false end
+    local ok, result = pcall(function()
+        return TextureCache:retrieve(id, "NORMAL")
+    end)
+    -- Native retrieval can return nil on success; explicit false/error means
+    -- that rendering with the injected icon would be unsafe.
+    if not ok or result == false then return false end
+    cached[data.path] = true
+    return true
 end
 
 local skill_ids = {
@@ -83,5 +112,6 @@ function HenchmenU37.ensure_crew_icons(mod_path)
     if _register_texture(mod_path, assets.menu) then
         HenchmenU37.crew_menu_icon = assets.menu.path
     end
+    HenchmenU37.crew_empty_icon = _register_texture(mod_path, assets.empty) and assets.empty.path or nil
     return has_skills and has_abilities
 end

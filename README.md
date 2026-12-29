@@ -4,7 +4,7 @@ An independent PAYDAY 2 mod project targeting **Update 37.1**.
 
 ## Installation
 
-[Download the 0.10.16-alpha build](https://github.com/Jamemes/Henchmen-U37/raw/refs/heads/main/dist/Henchmen-U37-0.10.16-alpha.zip). Extract the archive into the PAYDAY 2 `mods` directory with SuperBLT installed. Check that `mods/Henchmen-U37/mod.txt` is directly inside the mod folder. Keep only one active copy. Restart the game and open **HENCHMEN** on the main menu.
+[Download the 0.10.17-alpha build](https://github.com/Jamemes/Henchmen-U37/raw/refs/heads/main/dist/Henchmen-U37-0.10.17-alpha.zip). Extract the archive into the PAYDAY 2 `mods` directory with SuperBLT installed. Check that `mods/Henchmen-U37/mod.txt` is directly inside the mod folder. Keep only one active copy. Restart the game and open **CREW MANAGEMENT** directly below **SKILLS** on the main menu.
 
 For a Git installation, clone this repository directly into `mods/Henchmen-U37` and use `git pull --ff-only` to update. The repository root contains the complete mod.
 
@@ -14,9 +14,9 @@ For a Git installation, clone this repository directly into `mods/Henchmen-U37` 
 - Original port baseline: `steam-test1/Payday-2-LuaJIT-Complete`, commit `e3a8b6168a8dca75ebe741cd77babd1080904032` (`248.2`, 2026-09-25).
 - Crew selection, weapon category and upgrade value checks against Update 250.1 used [this revision](https://github.com/steam-test1/Payday-2-LuaJIT-Complete/commit/f5715bdb25303d18d08fe1d1a5e0f0d8b959fde6).
 
-## Current alpha scope (0.10.16-alpha)
+## Current alpha scope (0.10.17-alpha)
 
-- Adds a **HENCHMEN** entry to the start menu and ports the original modern PAYDAY 2 `CrewManagementGui` screen when the target build does not provide it natively.
+- Adds a **CREW MANAGEMENT** entry immediately after **SKILLS** in the start menu and ports the original modern PAYDAY 2 `CrewManagementGui` screen when the target build does not provide it natively.
 - Reuses Update 37.1's existing `MenuComponentManager`, `BlackMarketGui`, wallet component, inventory slot rendering and menu input. The compatibility layer checks for each class/method before adding only the missing pieces; an existing native implementation takes precedence.
 - Recreates the original composition: three full-size 3D crew previews, three loadout columns with the original mask / weapon / ability / skill / outfit slots, and the character-priority strip along the bottom.
 - Opens the native visual inventory grid for crafted weapons and masks, and reuses the same grid for crew skills, abilities, characters and armor model variants.
@@ -62,3 +62,9 @@ See [TESTING.md](TESTING.md) for checks and outstanding game tests. Use an offli
 - English and Russian catalogs load explicitly with classic BLT. The included four DDS files come byte-for-byte from the supplied guis.zip, mapped to the original icon atlas cells. The loader uses BLT's asset API or the native database entry API; if neither is present, compatible native fallback icons remain. Original GUI assets remain the property of their respective rights holders.
 - Crafted crew weapon damage uses the selected player weapon's U37.1 stat index, blueprint modifiers and base damage modifier. The real fixed mode and rate are used, including the 1.5-second Thanatos interval and inherent penetration. Extra NPC damage and spread multipliers are not applied to the selected crafted gun. AI aiming, ammo and animation/reload policies remain native. No local player's temporary skills or ammo are consumed by bot shooting.
 - 21 standalone Lua regression harnesses passed. The actual game, visual result and host/client synchronization still require live testing.
+
+## 0.10.17-alpha
+
+- Crew Management now sits directly below Skills. The ported interface uses a hidden native root node so legacy fallback options cannot overlay it; back navigation tears down the component normally.
+- The five original DDS assets (including the Empty/add symbol) are registered and retrieved into U37's texture cache before GUI rendering.
+- Team AI walk/run/crouch speed is calculated from the U37.1 player movement tuning, the selected armor's movement value and the equipped weapon category's movement penalty. This is independent of the player's personal/perk/temporary upgrades. Enemy speeds and native navigation/synchronization remain untouched.

@@ -693,6 +693,7 @@ if CrewManagementGui then
                     equipped_by = map[name] ~= index and map[name] or nil,
                     buttons = unlocked and {equipped and "custom_unselect" or "custom_select"} or {}
                 }
+                if HenchmenU37.crew_grid_item_icon then HenchmenU37.crew_grid_item_icon(data[count], texture, rect) end
             end
         end
         local slots = data.override_slots
@@ -1013,11 +1014,42 @@ end
 if BlackMarketGuiSlotItem and _hu37_has_method(BlackMarketGuiSlotItem, "texture_loaded_clbk") and not BlackMarketGuiSlotItem._hu37_texture_rect_patched then
     BlackMarketGuiSlotItem._hu37_texture_rect_patched = true
     local _hu37_old_texture_loaded_clbk = BlackMarketGuiSlotItem.texture_loaded_clbk
-    function BlackMarketGuiSlotItem:texture_loaded_clbk(texture_idstring)
-        _hu37_old_texture_loaded_clbk(self, texture_idstring)
-        local rect = self._data and self._data.hu37_texture_rect
-        if rect and self._bitmap and alive(self._bitmap) then
-            self._bitmap:set_image(texture_idstring, unpack(rect))
+    function BlackMarketGuiSlotItem:texture_loaded_clbk(texture_idstring, ...)
+        _hu37_old_texture_loaded_clbk(self, texture_idstring, ...)
+        local data = self._data
+        if not data or not self._bitmap or not alive(self._bitmap) then return end
+        local rect = data.hu37_texture_rect
+        if data.hu37_icon_fallback and (self._bitmap:texture_width() <= 0 or self._bitmap:texture_height() <= 0) then
+            -- Native U37 creates a zero-sized bitmap when an entry exists in
+            -- DB but the texture cannot be loaded. Leave a readable item
+            -- rather than an endless loading spinner or an invisible icon.
+            self._panel:remove(self._bitmap)
+            self._bitmap = nil
+            data.mid_text = {
+                noselected_text = data.hu37_icon_fallback, selected_text = data.hu37_icon_fallback,
+                noselected_color = tweak_data.screen_colors.button_stage_3,
+                selected_color = tweak_data.screen_colors.button_stage_2
+            }
+            local text = self._panel:child("text")
+            if not alive(text) then
+                text = self._panel:text({
+                    name = "text", text = data.hu37_icon_fallback,
+                    align = "center", vertical = "center",
+                    font = tweak_data.menu.pd2_medium_font,
+                    font_size = tweak_data.menu.pd2_medium_font_size,
+                    color = data.mid_text.noselected_color,
+                    blend_mode = "add", layer = 2, wrap = true, word_wrap = true
+                })
+                text:grow(-10, -10)
+                text:move(5, 5)
+            end
+            self._text_in_mid = true
+            return
+        end
+        if rect then
+            -- U37's native bitmap supports set_texture_rect(x,y,w,h);
+            -- set_image(texture) in the original callback does not crop.
+            self._bitmap:set_texture_rect(unpack(rect))
         end
     end
 end

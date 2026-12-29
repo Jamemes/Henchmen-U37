@@ -1,6 +1,6 @@
 {
     "menu_crew_management": "УПРАВЛЕНИЕ КОМАНДОЙ",
-    "menu_henchmen_u37_title": "БОЙЦЫ",
+    "menu_henchmen_u37_title": "УПРАВЛЕНИЕ КОМАНДОЙ",
     "menu_henchmen_u37_desc": "Настройка до трёх профилей бойцов.",
     "menu_henchmen_u37_primary": "Основное оружие",
     "menu_henchmen_u37_secondary": "Дополнительное оружие",

@@ -312,6 +312,10 @@ function HenchmenU37.apply_armor_variant(unit, armor_id)
     end
 
     armor_id = armor_id or "level_1"
+    -- The gameplay armor selection must survive even if this character's
+    -- model has no matching visual armor sequence (including client husks).
+    local base = unit.base and unit:base()
+    if base and base._tweak_table then base._hu37_armor_variant=armor_id end
     HenchmenU37._armor_variant_by_unit_key = HenchmenU37._armor_variant_by_unit_key or {}
     local unit_key
     if unit.key then
@@ -366,6 +370,7 @@ function HenchmenU37.apply_loadout(unit, loadout)
     if not base or not inventory then
         return
     end
+    base._hu37_armor_variant=loadout.armor_variant or "level_1"
 
     local previous_selection = inventory:equipped_selection()
     local applied_any = false

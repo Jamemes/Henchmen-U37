@@ -1,3 +1,14 @@
+# Validation for 0.10.17-alpha
+
+All 24 standalone Lua harnesses pass in separate texlua processes; all 52 Lua files parse. New and extended cases include:
+
+- `tests/crew_main_menu.lua`: native Skills insertion, no Skills fallback, hidden root and root back callback.
+- `tests/crew_icons.lua`: supported BLT and native DB registration paths, cache retrieval order, exact atlas rectangles, one retained reference per texture and unavailable-loader fallback.
+- `tests/crew_icon_rendering.lua`: populated and empty skill/ability cards, missing texture and zero-size bitmap fallback, native inventory texture rect cropping.
+- `tests/team_ai_movement.lua`: actual Team AI walk getter overrides, seven armor levels, run/walk/crouch, directions, wounded pose, weapon movement penalty, visual-independent armor, native enemy fallback.
+
+The five original DDS files are included without conversion. For game testing: open Crew Management under Skills, confirm original atlas icons and Empty/add render in the crew rows and inventory selection, confirm no menu rows overlap, leave via Back and ESC then reopen. Test a suit bot and an ICTV bot on straight unobstructed paths, walking/running/crouching, host and client. Compare the speeds with an unskilled player using the same armor and weapon category. Actual game rendering, AI travel and multiplayer synchronization require the legacy game runtime; these tests use mocks.
+
 # Validation for 0.10.16-alpha
 
 All 21 standalone Lua harnesses passed in separate texlua processes. The new cases execute the actual updated hooks with mocked U37 services: default/custom/default selection, saved profile round trip, default mannequin mask and weapon, async resource generations, hidden/visible scene state, host/husk restoration, native menu navigation and localization, icon registration, factory damage, single-shot dispatch and fire cadence.

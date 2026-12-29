@@ -1,6 +1,6 @@
 {
     "menu_crew_management": "CREW MANAGEMENT",
-    "menu_henchmen_u37_title": "HENCHMEN",
+    "menu_henchmen_u37_title": "CREW MANAGEMENT",
     "menu_henchmen_u37_desc": "Configure up to three AI crew profiles.",
     "menu_henchmen_u37_primary": "Primary weapon",
     "menu_henchmen_u37_secondary": "Secondary weapon",

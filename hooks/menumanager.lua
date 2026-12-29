@@ -77,16 +77,27 @@ local function _new_item(node, name, text, callback_name, extra)
     return item
 end
 
+local function _crew_component_available()
+    return HenchmenU37._crew_management_gui_ported == true
+end
+
 local function _get_or_create_node(menu, name, title)
     local node = menu.data._nodes[name]
+    local crew_root = name == ROOT_NODE and _crew_component_available()
     if not node then
         local parameters = {
             name = name,
             topic_id = title,
             align = "mid"
         }
-        if name == ROOT_NODE then
+        if crew_root then
+            -- Native U37 supports both of these: hidden rows and the entire
+            -- item parent. Do not borrow/hide the previous main node's GUI.
             parameters.menu_components = "crew_management"
+            parameters.gui_class = "MenuNodeHiddenGui"
+            parameters.no_item_parent = true
+            parameters.hide_bg = true
+            parameters.back_callback = "henchmen_u37_close_crew"
         end
         node = CoreMenuNode.MenuNode:new(parameters)
         node:set_callback_handler(menu.callback_handler)
@@ -230,6 +241,14 @@ end
 
 local function _refresh_nodes(menu)
     HenchmenU37.ensure_localization()
+    -- The native menu stack requires a selected row, but actual Crew GUI has
+    -- its own BACK button and all equipment/skill choices. The hidden row
+    -- prevents nil item accesses without exposing duplicate legacy options.
+    if _crew_component_available() then
+        local root = _get_or_create_node(menu, ROOT_NODE, "menu_crew_management")
+        _new_item(root, "hu37_native_placeholder", _safe_text("menu_crew_management", "Crew Management"), nil, {last_item = true, enabled = false})
+        return
+    end
     local bm = managers.blackmarket
     HenchmenU37.current_profile = bm:selected_henchmen_profile()
     local profile = HenchmenU37.current_profile
@@ -720,31 +739,68 @@ function MenuCallbackHandler:henchmen_u37_clear_secondary()
     self:henchmen_u37_open_refresh()
 end
 
-Hooks:PostHook(MenuManager, "init", "HenchmenU37_AddMainMenuEntry", function(self, is_start_menu)
-    if not is_start_menu then
-        return
+-- U37 CoreMenuLogic closes the previous component only when the destination
+-- node defines menu_components. The root back callback covers a plain main
+-- menu (or other mods' main nodes without that parameter) and is idempotent
+-- with the component's native close path.
+function MenuCallbackHandler:henchmen_u37_close_crew()
+    local component = managers.menu_component
+    if component then
+        component._hu37_crew_inventory_active = false
+        component._hu37_crew_inventory_pending = nil
+        if component.close_crew_management_gui then component:close_crew_management_gui() end
     end
+    return false
+end
 
+local function is_skills_entry(item)
+    local p = item:parameters()
+    local function matches(value)
+        if type(value) ~= "string" then return false end
+        local id = value:lower():gsub("[_%s%-]", "")
+        return id == "skills" or id == "skilltree" or id == "skilltreemenu"
+            or id == "menuskill" or id == "menuskills" or id == "menuskilltree"
+            or id == "menuskilltreemenu" or id == "skilltreegui"
+            or id == "skillstree" or id == "skilltreenew" or id == "menuskilltreenew"
+    end
+    return matches(p.name) or matches(p.text_id) or matches(p.next_node)
+end
+
+local function install_main_entry(main_node)
+    local entry = main_node:item("henchmen_u37_entry")
+    if entry then
+        entry:parameters().text_id = "menu_crew_management"
+        -- Reposition an existing entry only if it is not already correct.
+        local rows = main_node:items()
+        for i, item in ipairs(rows) do
+            if item == entry then
+                if i > 1 and is_skills_entry(rows[i - 1]) then return end
+                table.remove(rows, i)
+                break
+            end
+        end
+    else
+        entry = CoreMenuItem.Item:new({
+            _meta = "item",
+            name = "henchmen_u37_entry",
+            text_id = "menu_crew_management",
+            callback = "henchmen_u37_open"
+        })
+    end
+    for i, item in ipairs(main_node:items()) do
+        if is_skills_entry(item) then
+            main_node:insert_item(entry, i + 1)
+            return
+        end
+    end
+    -- Nonstandard/modded menu without a Skills row: keep it accessible.
+    main_node:add_item(entry)
+end
+
+Hooks:PostHook(MenuManager, "init", "HenchmenU37_AddMainMenuEntry", function(self, is_start_menu)
+    if not is_start_menu then return end
     HenchmenU37.ensure_localization()
     local menu = self:get_menu("menu_main")
-    if not menu or not menu.data then
-        return
-    end
-
-    local main_node = menu.data:get_node()
-    if not main_node then
-        return
-    end
-
-    if main_node:item("henchmen_u37_entry") then
-        return
-    end
-
-    local entry = CoreMenuItem.Item:new({
-        _meta = "item",
-        name = "henchmen_u37_entry",
-        text_id = "menu_henchmen_u37_title",
-        callback = "henchmen_u37_open"
-    })
-    main_node:add_item(entry)
+    local main_node = menu and menu.data and menu.data:get_node()
+    if main_node then install_main_entry(main_node) end
 end)
