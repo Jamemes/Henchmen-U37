@@ -1,3 +1,15 @@
+# Validation for 0.10.16-alpha
+
+All 21 standalone Lua harnesses passed in separate texlua processes. The new cases execute the actual updated hooks with mocked U37 services: default/custom/default selection, saved profile round trip, default mannequin mask and weapon, async resource generations, hidden/visible scene state, host/husk restoration, native menu navigation and localization, icon registration, factory damage, single-shot dispatch and fire cadence.
+
+- `tests/default_selection.lua`
+- `tests/preview_lifecycle.lua`
+- `tests/crew_navigation.lua`
+- `tests/crew_icons.lua`
+- `tests/crew_crafted_firing.lua`
+
+Prior regression suites also pass, including weapon part/spread, crew bonuses, armor variants, native inventory tabs, and texture switch lifecycle. These checks do not launch PAYDAY 2 or emulate the complete Diesel runtime. For live testing: open and close crew management with ESC and the back button; restore the stock mask/weapon after a crafted selection; change a skill without a model reload; verify all four original DDS assets load; equip Thanatos with a crafted blueprint, check single-shot cadence and damage, then compare host/client.
+
 # Validation for 0.10.15-alpha
 
 All 40 Lua files passed syntax checks and 16 standalone tests passed in separate texlua processes. The loader and inventory tests use a simulated game environment. The build also passed manifest, localization, hook path and ZIP integrity checks.

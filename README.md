@@ -4,7 +4,7 @@ An independent PAYDAY 2 mod project targeting **Update 37.1**.
 
 ## Installation
 
-[Download the 0.10.15-alpha build](https://github.com/Jamemes/Henchmen-U37/raw/refs/heads/main/dist/Henchmen-U37-0.10.15-alpha.zip). Extract the archive into the PAYDAY 2 `mods` directory with SuperBLT installed. Check that `mods/Henchmen-U37/mod.txt` is directly inside the mod folder. Keep only one active copy. Restart the game and open **HENCHMEN** on the main menu.
+[Download the 0.10.16-alpha build](https://github.com/Jamemes/Henchmen-U37/raw/refs/heads/main/dist/Henchmen-U37-0.10.16-alpha.zip). Extract the archive into the PAYDAY 2 `mods` directory with SuperBLT installed. Check that `mods/Henchmen-U37/mod.txt` is directly inside the mod folder. Keep only one active copy. Restart the game and open **HENCHMEN** on the main menu.
 
 For a Git installation, clone this repository directly into `mods/Henchmen-U37` and use `git pull --ff-only` to update. The repository root contains the complete mod.
 
@@ -14,7 +14,7 @@ For a Git installation, clone this repository directly into `mods/Henchmen-U37` 
 - Original port baseline: `steam-test1/Payday-2-LuaJIT-Complete`, commit `e3a8b6168a8dca75ebe741cd77babd1080904032` (`248.2`, 2026-09-25).
 - Crew selection, weapon category and upgrade value checks against Update 250.1 used [this revision](https://github.com/steam-test1/Payday-2-LuaJIT-Complete/commit/f5715bdb25303d18d08fe1d1a5e0f0d8b959fde6).
 
-## Current alpha scope (0.10.15-alpha)
+## Current alpha scope (0.10.16-alpha)
 
 - Adds a **HENCHMEN** entry to the start menu and ports the original modern PAYDAY 2 `CrewManagementGui` screen when the target build does not provide it natively.
 - Reuses Update 37.1's existing `MenuComponentManager`, `BlackMarketGui`, wallet component, inventory slot rendering and menu input. The compatibility layer checks for each class/method before adding only the missing pieces; an existing native implementation takes precedence.
@@ -54,3 +54,11 @@ For a Git installation, clone this repository directly into `mods/Henchmen-U37` 
 - Resolve Inspire from the revive objective and grant a grenade on the 35th eligible kill for Generous.
 
 See [TESTING.md](TESTING.md) for checks and outstanding game tests. Use an offline session for initial testing.
+
+## 0.10.16-alpha
+
+- Select the default mask or weapon directly, including after a custom selection. Load the actual character-specific default mask and native NPC weapon; the three mannequin previews retain their bodies and pose during individual resource loads. Stale asynchronous requests cannot apply to a newer equipment selection.
+- Back/ESC and the localized back action use native navigation. Skill and ability choices only refresh interface cards, not the 3D scene. Native inventory visits retain the crew preview until returning or leaving the menu.
+- English and Russian catalogs load explicitly with classic BLT. The included four DDS files come byte-for-byte from the supplied guis.zip, mapped to the original icon atlas cells. The loader uses BLT's asset API or the native database entry API; if neither is present, compatible native fallback icons remain. Original GUI assets remain the property of their respective rights holders.
+- Crafted crew weapon damage uses the selected player weapon's U37.1 stat index, blueprint modifiers and base damage modifier. The real fixed mode and rate are used, including the 1.5-second Thanatos interval and inherent penetration. Extra NPC damage and spread multipliers are not applied to the selected crafted gun. AI aiming, ammo and animation/reload policies remain native. No local player's temporary skills or ammo are consumed by bot shooting.
+- 21 standalone Lua regression harnesses passed. The actual game, visual result and host/client synchronization still require live testing.

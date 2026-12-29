@@ -21,7 +21,7 @@ string.split = function(value, sep, preserve_empty)
 end
 tweak_data = {
     weapon = {factory = {}},
-    blackmarket = {masks = {mask_test = {}}, armors = {
+    blackmarket = {masks = {mask_test = {unit = 'units/test_mask'}}, armors = {
         level_1 = {sequence = 'var_model_01'},
         level_7 = {sequence = 'var_model_07'}
     }}

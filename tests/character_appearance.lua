@@ -90,14 +90,14 @@ HenchmenU37.apply_character_appearance("dallas", {
     mask_blueprint = custom_blueprint
 })
 assert(character_data.mask_id == "mask_custom", "custom mask ID should be applied")
-assert(character_data.mask_obj == "mask_unit_for_mask_custom", "custom mask unit should be applied")
+assert(character_data.mask_obj == "mask_custom_unit", "custom mask unit should be applied")
 assert(character_data.mask_blueprint.color.id == "red", "mask blueprint should be copied")
 assert(inventory.refresh_count == 2, "already loaded mask should be refreshed")
 assert(inventory._mask_visibility == true, "mask visibility should be restored")
 assert(character_data.mask_blueprint ~= custom_blueprint, "loadout blueprint must not be aliased")
 
 -- Clearing a custom mask restores the character's native AI mask from static data.
-HenchmenU37.apply_character_appearance("dallas", {})
+HenchmenU37.apply_character_appearance("dallas", {mask = "character_locked"})
 assert(character_data.mask_id == nil, "default mask should clear the crafted mask ID")
 assert(character_data.mask_obj == "mask_default_unit", "default AI mask should be restored")
 assert(character_data.mask_blueprint == nil, "default mask should clear the crafted blueprint")

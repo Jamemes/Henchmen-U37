@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.16-alpha
+
+- Make the stock mask an explicit selectable, persistent `character_locked` loadout option, including switching custom masks back to stock. Resolve the actual crew character's native mask instead of the player's equipped character, and restore default weapon choices without modifying the player's crafted inventory.
+- Restore default weapon previews using the matching player factory and default blueprint; restore native AI weapons on host and husk clients. Guard asynchronous mask/weapon callbacks against stale requests and retain existing mannequin/pose while the changed equipment streams.
+- Fix back/ESC navigation by preserving U37 numeric input focus, add a localized back action, keep the crew scene across native inventory visits, and refresh only the changed visual slot. Skill/ability changes update cards without rebuilding 3D previews.
+- Load English/Russian catalogs explicitly when the classic BLT localization array is not processed. Localize missing menu/equipment labels and preserve ordinary hyphens in Russian.
+- Use the four original DDS textures from the provided guis.zip: ability and skill atlases, mouse legend and crew menu icon. Register compatible textures through native/BLT asset APIs and retain safe native fallbacks if the asset loader is unavailable.
+- Restore the selected crafted player's weapon damage curve, factory part deltas, damage modifier, actual fire-mode and firing interval for crew AI. Thanatos uses its single-shot 1.5-second interval and correct damage instead of NPC automatic fire and NPC damage. Preserve native noncrafted weapon, AI targeting, synchronization and unlimited-AI-ammo paths.
+- Add regression tests for default selection and serialization, preview/resource lifecycle, mouse/back/native inventory navigation, localization, original icon registration and weapon-mode/damage/cadence. All 21 standalone Lua harnesses pass. Live 37.1 engine and multiplayer tests remain outstanding.
+
 ## 0.10.15-alpha
 
 - Capture the Henchmen directory when BLT registers the hook. Install adapters after the managers load and keep them across menu refreshes.

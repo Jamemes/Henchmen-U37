@@ -12,6 +12,58 @@ local function _safe_factory_id(factory_id)
     return type(factory_id) == "string" and tweak_data and tweak_data.weapon and tweak_data.weapon.factory and tweak_data.weapon.factory[factory_id]
 end
 
+
+-- The U37 player default mask is a character-dependent unit path. Never ask
+-- BlackMarketManager:mask_unit_name_by_mask_id for a bot's character_locked
+-- mask: that native API resolves the LOCAL player's preferred character.
+local _default_mask = "character_locked"
+local _worknames = {dallas = "russian", wolf = "german", chains = "spanish", hoxton = "american"}
+function HenchmenU37.resolve_mask_unit(character, mask_id)
+    local masks = tweak_data.blackmarket and tweak_data.blackmarket.masks or {}
+    if mask_id and mask_id ~= _default_mask then
+        local def = masks[mask_id]
+        if def and def.unit then return def.unit, mask_id end
+    end
+    local workname = _worknames[character] or character
+    local effective = CriminalsManager and CriminalsManager.convert_old_to_new_character_workname and CriminalsManager.convert_old_to_new_character_workname(workname) or workname
+    local static = managers.criminals and managers.criminals.character_static_data_by_name and (managers.criminals:character_static_data_by_name(character) or managers.criminals:character_static_data_by_name(workname))
+    local ai_mask_id = static and static.ai_mask_id or effective
+    local def = ai_mask_id and masks[ai_mask_id]
+    local unit = def and def.unit or masks.character_locked and masks.character_locked[effective]
+    return unit, _default_mask
+end
+
+-- Verified against U37 CharacterTweakData.weapons_of_choice. The unit names
+-- are native NPC weapons; these player factory IDs are display equivalents.
+-- The profile still stores nil for an unmodified/native loadout.
+local _native_weapon_display = {
+    russian = {primary = "wpn_fps_ass_akm", secondary = "wpn_fps_pis_beretta"},
+    german = {primary = "wpn_fps_smg_mp5"},
+    spanish = {primary = "wpn_fps_ass_m4", secondary = "wpn_fps_smg_mac10"},
+    american = {primary = "wpn_fps_ass_akm", secondary = "wpn_fps_pis_1911"}
+}
+function HenchmenU37.default_weapon_source_factory(character, slot)
+    local workname = _worknames[character] or character
+    if slot == 1 or slot == "secondaries" then slot = "secondary"
+    elseif slot == 2 or slot == "primaries" or not slot then slot = "primary" end
+    local mapping = _native_weapon_display[workname]
+    local factory_id = mapping and mapping[slot]
+    return _safe_factory_id(factory_id) and factory_id or nil
+end
+
+function HenchmenU37.get_default_weapon_id(character, slot)
+    local factory_id = HenchmenU37.default_weapon_source_factory(character, slot)
+    return factory_id and managers.weapon_factory and managers.weapon_factory:get_weapon_id_by_factory_id(factory_id) or nil
+end
+
+local function _normalize_default_mask(loadout)
+    if not loadout.mask or loadout.mask == _default_mask then
+        loadout.mask = _default_mask
+        loadout.mask_slot, loadout.mask_blueprint, loadout.mask_name = nil, nil, nil
+    end
+    return loadout
+end
+
 -- Pure helper shared with the crafted Team AI weapon base. `spread_stat` is
 -- NewRaycastWeaponBase._spread after its normal factory-blueprint stat pass.
 function HenchmenU37.calculate_weapon_spread_axes(weapon_tweak, spread_stat, is_moving, spread_multi)
@@ -159,7 +211,7 @@ function HenchmenU37.serialize_loadout(index, loadout)
         secondary_weapon_id or "",
         loadout.ability or "",
         loadout.skill or "",
-        loadout.mask or "",
+        loadout.mask or _default_mask,
         loadout.mask_blueprint and loadout.mask_blueprint.color and loadout.mask_blueprint.color.id or "",
         loadout.mask_blueprint and loadout.mask_blueprint.pattern and loadout.mask_blueprint.pattern.id or "",
         loadout.mask_blueprint and loadout.mask_blueprint.material and loadout.mask_blueprint.material.id or "",
@@ -194,23 +246,23 @@ function HenchmenU37.deserialize_loadout(value)
         secondary_weapon_id = fields[9] ~= "" and fields[9] or nil,
         ability = fields[10] ~= "" and fields[10] or nil,
         skill = fields[11] ~= "" and fields[11] or nil,
-        mask = fields[12] ~= "" and fields[12] or nil,
+        mask = fields[12] and fields[12] ~= "" and fields[12] or _default_mask,
         armor_variant = (fields[2] == "4" or fields[2] == "5") and fields[16] ~= "" and fields[16] or "level_1",
         primary_texture_switches = fields[2] == "5" and _decode_texture_switches(fields[17]) or {},
         secondary_texture_switches = fields[2] == "5" and _decode_texture_switches(fields[18]) or {}
     }
 
-    if result.mask and tweak_data.blackmarket.masks[result.mask] then
+    if result.mask ~= _default_mask and tweak_data.blackmarket.masks[result.mask] and tweak_data.blackmarket.masks[result.mask].unit then
         result.mask_blueprint = {
             color = {id = fields[13] ~= "" and fields[13] or "nothing"},
             pattern = {id = fields[14] ~= "" and fields[14] or "no_color_no_material"},
             material = {id = fields[15] ~= "" and fields[15] or "plastic"}
         }
     else
-        result.mask = nil
+        result.mask = _default_mask
     end
 
-    return result
+    return _normalize_default_mask(result)
 end
 
 function HenchmenU37._apply_factory_weapon(unit, factory_id, blueprint_string, weapon_id, texture_switches, selection_index, equip)
@@ -331,6 +383,8 @@ function HenchmenU37.apply_loadout(unit, loadout)
             2,
             previous_selection == 2 or not previous_selection
         ) or applied_any
+    elseif inventory.restore_henchman_default_weapon then
+        applied_any = inventory:restore_henchman_default_weapon(2, previous_selection == 2 or not previous_selection) or applied_any
     end
 
     if loadout.secondary then
@@ -343,6 +397,8 @@ function HenchmenU37.apply_loadout(unit, loadout)
             1,
             previous_selection == 1 or (not previous_selection and not loadout.primary)
         ) or applied_any
+    elseif inventory.restore_henchman_default_weapon then
+        applied_any = inventory:restore_henchman_default_weapon(1, previous_selection == 1 or (not previous_selection and not loadout.primary)) or applied_any
     end
 
     if applied_any and not inventory:equipped_selection() then
@@ -426,13 +482,13 @@ function BlackMarketManager:henchman_loadout(index)
     if not self._global._selected_henchmen[index] then
         self._global._selected_henchmen[index] = deep_clone(self._defaults.henchman)
     end
-    return self._global._selected_henchmen[index]
+    return _normalize_default_mask(self._global._selected_henchmen[index])
 end
 
 function BlackMarketManager:set_henchman_loadout(index, loadout)
     index = _valid_index(index)
     self._global._selected_henchmen = self._global._selected_henchmen or {}
-    self._global._selected_henchmen[index] = deep_clone(loadout or self._defaults.henchman)
+    self._global._selected_henchmen[index] = _normalize_default_mask(deep_clone(loadout or self._defaults.henchman))
 end
 
 function BlackMarketManager:reset_henchman_loadout(index)
@@ -835,8 +891,8 @@ end
 function BlackMarketManager:set_henchman_mask(index, slot)
     local loadout = self:henchman_loadout(index)
 
-    if not slot then
-        loadout.mask = nil
+    if not slot or slot == 0 or slot == _default_mask then
+        loadout.mask = _default_mask
         loadout.mask_slot = nil
         loadout.mask_blueprint = nil
         loadout.mask_name = nil
@@ -844,15 +900,15 @@ function BlackMarketManager:set_henchman_mask(index, slot)
     end
 
     slot = tonumber(slot)
-    if not slot or not self:is_mask_slot_unlocked(slot) then
-        return false, "mask_slot_locked"
-    end
-
+    if not slot then return false, "mask_slot_locked" end
     local crafted = self:get_crafted_category_slot("masks", slot)
+    if crafted and crafted.mask_id == _default_mask then
+        return self:set_henchman_mask(index, nil)
+    end
+    if not self:is_mask_slot_unlocked(slot) then return false, "mask_slot_locked" end
     if not crafted or not crafted.mask_id or not crafted.blueprint then
         return false, "crafted_mask_missing"
     end
-
     local mask_data = tweak_data.blackmarket.masks[crafted.mask_id]
     if not mask_data or not mask_data.unit then
         return false, "mask_definition_missing"
@@ -887,17 +943,14 @@ function HenchmenU37.apply_character_appearance(character_name, loadout)
         return
     end
 
-    local desired_mask_id
-    local desired_mask_obj
+    local desired_mask_obj, desired_mask_id = HenchmenU37.resolve_mask_unit(character_name, loadout.mask)
+    if not desired_mask_obj then return end
+    -- Native AI character data has no mask_id or blueprint for its stock mask.
     local desired_blueprint
-    if loadout.mask and tweak_data.blackmarket.masks[loadout.mask] then
-        desired_mask_id = loadout.mask
-        desired_mask_obj = managers.blackmarket:mask_unit_name_by_mask_id(loadout.mask)
-        desired_blueprint = loadout.mask_blueprint and deep_clone(loadout.mask_blueprint) or nil
+    if desired_mask_id == _default_mask then
+        desired_mask_id = nil
     else
-        local default_mask_id = static_data.ai_mask_id
-        local default_mask = default_mask_id and tweak_data.blackmarket.masks[default_mask_id]
-        desired_mask_obj = default_mask and default_mask.unit
+        desired_blueprint = loadout.mask_blueprint and deep_clone(loadout.mask_blueprint) or nil
     end
 
     local old_blueprint = character_data.mask_blueprint or {}
@@ -1007,10 +1060,10 @@ if type(BlackMarketManager.verfify_crew_loadout) ~= "function" then
                     if type(self.set_henchman_mask) == "function" then
                         self:set_henchman_mask(index, nil)
                     else
-                        loadout.mask, loadout.mask_slot, loadout.mask_blueprint = nil, nil, nil
+                        loadout.mask, loadout.mask_slot, loadout.mask_blueprint = _default_mask, nil, nil
                     end
-                elseif loadout.mask and not mask_definitions[loadout.mask] then
-                    loadout.mask, loadout.mask_slot, loadout.mask_blueprint = nil, nil, nil
+                elseif loadout.mask and loadout.mask ~= _default_mask and not mask_definitions[loadout.mask] then
+                    loadout.mask, loadout.mask_slot, loadout.mask_blueprint, loadout.mask_name = _default_mask, nil, nil, nil
                 end
 
                 if loadout.armor_variant and not armor_definitions[loadout.armor_variant] then

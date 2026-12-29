@@ -75,7 +75,7 @@ assert(first.primary == nil and first.primary_slot == nil, "stale primary slot m
 assert(first.armor_variant == "level_1", "unknown armor should fall back to level_1")
 assert(first.skill == nil and first.ability == nil, "unknown crew upgrades should be cleared")
 local third = manager:henchman_loadout(3)
-assert(third.mask == nil and third.mask_slot == nil, "stale mask slot must be cleared")
+assert(third.mask == "character_locked" and third.mask_slot == nil, "stale mask slot must be cleared")
 
 -- A native implementation on the target class must never be overwritten.
 local native_verifier = function() return "native" end

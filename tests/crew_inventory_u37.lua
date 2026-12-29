@@ -123,7 +123,7 @@ tab = build_tab()
 assert(tab[1].name == "level_1")
 crew:open_weapon_category_menu("primaries", 1)
 tab, gui = build_tab()
-assert(tab[1].buttons[1] == "w_equip" and not tab[1][1] and not tab[2].unlocked and tab[3].unlocked)
+assert(tab[1].hu37_default_weapon and tab[1].equipped and tab[2].buttons[1] == "w_equip" and not tab[2][1] and not tab[3].unlocked and tab[4].unlocked)
 local crafted = {
     primaries = {{factory_id = "rifle", weapon_id = "amcar", blueprint = {"barrel"}, texture_switches = {barrel = "red"}}},
     masks = {[2] = {mask_id = "test_mask", blueprint = {pattern = {id = "stripes"}}}}
@@ -147,18 +147,27 @@ managers.weapon_factory = {
     end,
     unpack_blueprint_from_string = function() return {"barrel"} end
 }
-select_item(gui, tab[1])
+select_item(gui, tab[2])
 assert(profiles[1].primary_slot == 1 and profiles[1].primary_blueprint_string == "1 ")
 assert(profiles[1].primary_weapon_id == "amcar")
 profiles[1].primary_texture_switches.barrel = "blue"
 assert(crafted.primaries[1].texture_switches.barrel == "red")
 crew:open_mask_category_menu(2)
 tab, gui = build_tab()
-assert(tab[1].buttons[1] == "m_equip" and not tab[1][1] and #tab[2].buttons == 0)
-select_item(gui, tab[1])
+assert(tab[1].hu37_default_mask and tab[1].equipped and tab[2].buttons[1] == "m_equip" and not tab[2][1] and #tab[3].buttons == 0)
+select_item(gui, tab[2])
 assert(profiles[2].mask_slot == 2 and profiles[2].mask_blueprint.pattern.id == "stripes")
 profiles[2].mask_blueprint.pattern.id = "dots"
 assert(crafted.masks[2].blueprint.pattern.id == "stripes")
+tab, gui = build_tab()
+assert(tab[1].hu37_default_mask and not tab[1].equipped and tab[1].buttons[1] == "m_equip")
+select_item(gui, tab[1])
+assert(profiles[2].mask == "character_locked" and profiles[2].mask_slot == nil and profiles[2].mask_blueprint == nil)
+crew:open_weapon_category_menu("primaries", 1)
+tab, gui = build_tab()
+assert(tab[1].hu37_default_weapon and not tab[1].equipped)
+select_item(gui, tab[1])
+assert(profiles[1].primary == nil and profiles[1].primary_slot == nil)
 crew:reload()
 component:close_crew_management_gui()
 post.HenchmenU37_RefreshCrew(component)

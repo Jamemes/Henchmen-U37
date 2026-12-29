@@ -4,6 +4,45 @@
 HenchmenU37 = HenchmenU37 or {}
 HenchmenU37.current_profile = HenchmenU37.current_profile or 1
 
+-- Classic BLT builds do not consistently process mod.txt localization arrays.
+-- Load our EN catalog once per live localization manager, then its RU overlay.
+local hu37_mod_path = ModPath
+function HenchmenU37.ensure_localization(localization)
+    localization = localization or (managers and managers.localization)
+    if not localization or type(hu37_mod_path) ~= "string" then return false end
+    if HenchmenU37._localization_loaded_for == localization then return true end
+    local language = SystemInfo and SystemInfo:language()
+    local russian = language and language:key() == Idstring("russian"):key()
+    local function load_file(file)
+        local path = hu37_mod_path .. "loc/" .. file .. ".txt"
+        if type(localization.load_localization_file) == "function" then
+            local ok, result = pcall(localization.load_localization_file, localization, path)
+            if ok and result ~= false then return true end
+        end
+        if type(localization.add_localized_strings) == "function" and json and json.decode then
+            local f = io.open(path, "r")
+            if f then
+                local content = f:read("*all")
+                f:close()
+                local ok, strings = pcall(json.decode, content)
+                if ok and type(strings) == "table" then
+                    return pcall(localization.add_localized_strings, localization, strings)
+                end
+            end
+        end
+        return false
+    end
+    local ok = load_file("english")
+    if russian then ok = load_file("russian") and ok end
+    if ok then HenchmenU37._localization_loaded_for = localization end
+    return ok
+end
+if Hooks and type(Hooks.Add) == "function" then
+    Hooks:Add("LocalizationManagerPostInit", "HenchmenU37_LoadLocalization", function(loc)
+        HenchmenU37.ensure_localization(loc)
+    end)
+end
+
 local ROOT_NODE = "henchmen_u37"
 local PROFILE_NODE = "henchmen_u37_profiles"
 local APPEARANCE_NODE = "henchmen_u37_appearance"
@@ -190,6 +229,7 @@ local function _with_selected(name, selected)
 end
 
 local function _refresh_nodes(menu)
+    HenchmenU37.ensure_localization()
     local bm = managers.blackmarket
     HenchmenU37.current_profile = bm:selected_henchmen_profile()
     local profile = HenchmenU37.current_profile
@@ -685,6 +725,7 @@ Hooks:PostHook(MenuManager, "init", "HenchmenU37_AddMainMenuEntry", function(sel
         return
     end
 
+    HenchmenU37.ensure_localization()
     local menu = self:get_menu("menu_main")
     if not menu or not menu.data then
         return

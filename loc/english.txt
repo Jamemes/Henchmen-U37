@@ -99,5 +99,11 @@
     "hu37_ability_ap_ammo_desc": "Crew weapons use armor-piercing ammunition.",
     "hu37_ability_cable_ties_desc": "Grants 2 / 3 / 4 extra cable ties with 1 / 2 / 3 bots.",
     "hu37_ability_counter_strike_desc": "Crew can counter a Cloaker attack every 6 / 4 / 2 min with 1 / 2 / 3 bots.",
-    "hu37_ability_counter_tase_desc": "Crew can break free from a Taser every 180 / 120 / 60 seconds with 1 / 2 / 3 bots."
+    "hu37_ability_counter_tase_desc": "Crew can break free from a Taser every 180 / 120 / 60 seconds with 1 / 2 / 3 bots.",
+    "menu_data_crew_equipped_by": "Assigned to loadout $equipped_by;",
+    "bm_menu_armor_variants": "Armor models",
+    "bm_menu_armor_variant": "Armor model",
+    "hu37_back": "BACK [ESC]",
+    "hu37_crew_inventory": "Crew inventory",
+    "hu37_crew_unknown": "Unknown crew item"
 }

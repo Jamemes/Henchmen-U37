@@ -99,5 +99,11 @@
     "hu37_ability_ap_ammo_desc": "Бойцы используют бронебойные патроны.",
     "hu37_ability_cable_ties_desc": "При 1 / 2 / 3 ботах добавляет 2 / 3 / 4 стяжки.",
     "hu37_ability_counter_strike_desc": "Бойцы отражают атаку Клокера раз в 6 / 4 / 2 мин. при 1 / 2 / 3 ботах.",
-    "hu37_ability_counter_tase_desc": "Бойцы освобождаются от электрошока раз в 180 / 120 / 60 секунд при 1 / 2 / 3 ботах."
+    "hu37_ability_counter_tase_desc": "Бойцы освобождаются от электрошока раз в 180 / 120 / 60 секунд при 1 / 2 / 3 ботах.",
+    "menu_data_crew_equipped_by": "Назначено комплекту $equipped_by;",
+    "bm_menu_armor_variants": "Модели брони",
+    "bm_menu_armor_variant": "Модель брони",
+    "hu37_back": "НАЗАД [ESC]",
+    "hu37_crew_inventory": "Инвентарь бойца",
+    "hu37_crew_unknown": "Неизвестный предмет"
 }

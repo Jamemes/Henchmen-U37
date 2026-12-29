@@ -92,11 +92,11 @@ function TeamAIInventory:add_unit_by_factory_blueprint(factory_id, equip, instan
         -- size and ammo values still come from the selected weapon tweak data.
         expend_ammo = false,
         autoaim = false,
-        hit_slotmask = managers.slot:get_mask("bullet_impact_targets"),
-        hit_player = true,
+        hit_slotmask = managers.slot:get_mask(Network:is_server() and "bullet_impact_targets" or "bullet_impact_targets_no_AI"),
+        hit_player = Network:is_server(),
         user_sound_variant = tweak_data.character[self._unit:base()._tweak_table].weapon_voice,
-        alert_AI = true,
-        alert_filter = self._unit:brain():SO_access()
+        alert_AI = Network:is_server(),
+        alert_filter = self._unit:brain().SO_access and self._unit:brain():SO_access() or nil
     }
 
     weapon_base:setup(setup_data)
@@ -137,3 +137,118 @@ function TeamAIInventory:add_unit_by_factory_name(factory_id, equip, instant, bl
 
     return self:add_unit_by_factory_blueprint(factory_id, equip, instant, blueprint, texture_switches, cosmetics, weapon_id, selection_index)
 end
+
+-- Reverting a crafted slot must restore the character's real native NPC
+-- weapon, not leave the previous custom gun equipped.
+function TeamAIInventory:restore_henchman_default_weapon(slot, equip)
+    local index=slot=="primary" and 2 or slot=="secondary" and 1 or tonumber(slot)
+    if index~=1 and index~=2 then return false end
+    local choice=index==2 and "primary" or "secondary"
+    local base=self._unit:base()
+    local td=tweak_data.character[base._tweak_table]
+    local default=td and td.weapon and td.weapon.weapons_of_choice and td.weapon.weapons_of_choice[choice]
+    local old=self._available_selections and self._available_selections[index]
+    local old_unit=old and old.unit
+    if default then
+        if alive(old_unit) and old_unit:name()==default and not old_unit:base()._hu37_use_player_stats then
+            if equip and self:equipped_selection()~=index then self:equip_selection(index,true) end
+            return true
+        end
+        self:add_unit_by_name(default,equip or self:equipped_selection()==index)
+        return true
+    end
+    if alive(old_unit) then
+        local was_equipped=self:equipped_selection()==index
+        self:remove_selection(index,true)
+        if alive(old_unit) then old_unit:set_slot(0); World:delete_unit(old_unit) end
+        if was_equipped and self:is_selection_available(index==2 and 1 or 2) then self:equip_selection(index==2 and 1 or 2,true) end
+        self:_call_listeners("unequip")
+    end
+    return true
+end
+
+-- U37's native preload accepts a level table, but its mask visibility path
+-- checks readiness before resolving that table. Resolve once, use the same
+-- Idstring for load/readiness, and ignore obsolete async callbacks.
+local function _hu37_ai_mask_data(self)
+    local name=managers.criminals:character_name_by_unit(self._unit)
+    local data=name and managers.criminals:character_data_by_name(name)
+    if not data then return nil,nil,nil end
+    local path=data.mask_obj
+    if type(path)=="table" then
+        local level=Global.level_data and Global.level_data.level_id
+        path=level and path[level] or path.default
+    end
+    return path,data,name
+end
+local native_unload_mask=TeamAIInventory._unload_mask
+function TeamAIInventory:_unload_mask()
+    self._hu37_mask_generation=(self._hu37_mask_generation or 0)+1
+    self._mask_unit_loaded=false
+    return native_unload_mask(self)
+end
+function TeamAIInventory:preload_mask()
+    local path=_hu37_ai_mask_data(self)
+    if not path then return end
+    if self._mask_unit_name==path then
+        if self._mask_unit_loaded then self:_reset_mask_visibility() end
+        return
+    end
+    if self._mask_unit_name then self:_unload_mask() end
+    self._hu37_mask_generation=(self._hu37_mask_generation or 0)+1
+    local generation=self._hu37_mask_generation
+    self._mask_unit_name=path
+    self._mask_unit_loaded=false
+    managers.dyn_resource:load(Idstring("unit"),Idstring(path),DynamicResourceManager.DYN_RESOURCES_PACKAGE,function(status)
+        if generation~=self._hu37_mask_generation or not alive(self._unit) then return end
+        self._mask_unit_loaded=status and true or false
+        if self._mask_unit_loaded then self:_reset_mask_visibility() end
+    end)
+end
+
+function TeamAIInventory:set_mask_visibility(state)
+    self._mask_visibility=state
+    if not state then
+        if alive(self._mask_unit) then
+            for _,child in ipairs(self._mask_unit:children()) do child:unlink(); World:delete_unit(child) end
+            self._mask_unit:unlink()
+            World:delete_unit(self._mask_unit)
+        end
+        self._mask_unit=nil
+        return
+    end
+    if not alive(self._unit) or alive(self._mask_unit) then return end
+    local path,data,name=_hu37_ai_mask_data(self)
+    if not path then return end
+    if self._mask_unit_name~=path then self:preload_mask(); return end
+    if not self._mask_unit_loaded and not managers.dyn_resource:is_resource_ready(Idstring("unit"),Idstring(path),DynamicResourceManager.DYN_RESOURCES_PACKAGE) then return end
+    local align=self._unit:get_object(Idstring("Head"))
+    if not align then return end
+    local mask=World:spawn_unit(Idstring(path),align:position(),align:rotation())
+    if not alive(mask) then return end
+    local base=mask:base()
+    if base and base.apply_blueprint and type(data.mask_blueprint)=="table" then base:apply_blueprint(data.mask_blueprint) end
+    self._unit:link(align:name(),mask,mask:orientation_object():name())
+    self._mask_unit=mask
+    local mask_data=data.mask_id and tweak_data.blackmarket.masks[data.mask_id]
+    if not mask_data or not mask_data.type then
+        local backside=World:spawn_unit(Idstring("units/payday2/masks/msk_backside/msk_backside"),align:position(),align:rotation())
+        if alive(backside) then mask:link(mask:orientation_object():name(),backside,backside:orientation_object():name()) end
+    end
+    if not mask_data or not mask_data.skip_mask_on_sequence then
+        local sequence=managers.blackmarket:character_mask_on_sequence_by_character_name(name)
+        if sequence and self._unit:damage():has_sequence(sequence) then self._unit:damage():run_sequence_simple(sequence) end
+    end
+end
+
+-- Install on either class hook entrypoint: BLT hook ordering may differ
+-- depending on which required script loads the native husk inventory first.
+HenchmenU37=HenchmenU37 or {}
+function HenchmenU37.install_husk_team_ai_inventory()
+    if not HuskTeamAIInventory or not TeamAIInventory then return end
+    for _,method in ipairs({"preload_mask","_unload_mask","set_mask_visibility","restore_henchman_default_weapon",
+        "add_unit_by_factory_blueprint","add_unit_by_factory_name"}) do
+        if TeamAIInventory[method] then HuskTeamAIInventory[method]=TeamAIInventory[method] end
+    end
+end
+HenchmenU37.install_husk_team_ai_inventory()

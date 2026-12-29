@@ -59,12 +59,76 @@ local function _hu37_clear_preview_weapons(scene, unit)
     end
 end
 
+local function _hu37_signature(value)
+    if type(value) ~= "table" then return tostring(value) end
+    local fields = {}
+    for k, v in pairs(value) do fields[#fields+1] = tostring(k) .. "=" .. _hu37_signature(v) end
+    table.sort(fields)
+    return "{" .. table.concat(fields, ";") .. "}"
+end
+
+local default_factories = {
+    russian={primary="wpn_fps_ass_akm",secondary="wpn_fps_pis_beretta"},
+    german={primary="wpn_fps_smg_mp5"},
+    spanish={primary="wpn_fps_ass_m4",secondary="wpn_fps_smg_mac10"},
+    american={primary="wpn_fps_ass_akm",secondary="wpn_fps_pis_1911"}
+}
+local function _hu37_preview_weapon(loadout, workname, slot)
+    local selected=loadout[slot]
+    local factory=loadout[slot .. "_source_factory_id"]
+    if selected and not factory then factory=selected:gsub("_npc$","") end
+    if not selected then
+        factory=HenchmenU37.default_weapon_source_factory and HenchmenU37.default_weapon_source_factory(workname,slot)
+            or default_factories[workname] and default_factories[workname][slot]
+    end
+    if not factory or not tweak_data.weapon.factory[factory] then return nil end
+    local blueprint=selected and _hu37_blueprint(selected,loadout[slot .. "_blueprint_string"])
+    blueprint=blueprint or managers.weapon_factory:get_default_blueprint_by_factory_id(factory)
+    if type(blueprint)~="table" then return nil end
+    local weapon_id=loadout[slot .. "_weapon_id"] or managers.weapon_factory:get_weapon_id_by_factory_id(factory)
+    return factory,blueprint,weapon_id
+end
+
+local function _hu37_preview_mask(workname, loadout)
+    if HenchmenU37.resolve_mask_unit then
+        local path,id=HenchmenU37.resolve_mask_unit(workname,loadout.mask)
+        if type(path)=="table" then path=path.default end
+        if path then return path,id,id~="character_locked" and loadout.mask_blueprint or nil end
+    end
+    local masks=tweak_data.blackmarket.masks
+    local mask_id=loadout.mask or "character_locked"
+    if not masks[mask_id] then mask_id="character_locked" end
+    local converted=CriminalsManager.convert_old_to_new_character_workname(workname)
+    local data=masks[mask_id]
+    local path=mask_id=="character_locked" and (data[converted] or data[workname]) or data.unit
+    if type(path)=="table" then path=path.default end
+    if not path then return nil end
+    return path,mask_id,mask_id~="character_locked" and loadout.mask_blueprint or nil
+end
+
+local function _hu37_delete_preview_mask(scene, unit)
+    local key=unit:key()
+    local old=scene._mask_units[key]
+    if not old then return end
+    scene._mask_units[key]=nil
+    if alive(old.mask_unit) then
+        for _,child in ipairs(old.mask_unit:children()) do child:unlink(); World:delete_unit(child) end
+        old.mask_unit:unlink()
+        World:delete_unit(old.mask_unit)
+    end
+    managers.dyn_resource:unload(Idstring("unit"),old.mask_name,DynamicResourceManager.DYN_RESOURCES_PACKAGE,false)
+end
+
 local function _hu37_delete_character(scene, unit)
     if not alive(unit) then
         return
     end
 
-    scene:_delete_character_mask(unit)
+    local key=unit:key()
+    if scene._hu37_preview_by_key then scene._hu37_preview_by_key[key]=nil end
+    if scene._hu37_render_cache then scene._hu37_render_cache[key]=nil end
+    scene._character_visibilities[key]=nil
+    _hu37_delete_preview_mask(scene,unit)
     _hu37_clear_preview_weapons(scene, unit)
     if HenchmenU37.clear_armor_variant_cache then
         HenchmenU37.clear_armor_variant_cache(unit)
@@ -184,13 +248,17 @@ function MenuSceneManager:_hu37_set_preview_character(index, workname, character
     end
 
     self._hu37_henchmen_character_names = self._hu37_henchmen_character_names or {}
+    self._hu37_preview_by_key = self._hu37_preview_by_key or {}
+    local previous=self._hu37_preview_by_key[unit:key()]
+    self._hu37_preview_by_key[unit:key()]=workname
     self._hu37_henchmen_character_names[index] = workname
 
     local converted = workname and CriminalsManager.convert_old_to_new_character_workname(workname)
     local locked_data = converted and tweak_data.blackmarket.characters.locked[converted]
     local sequence = locked_data and locked_data.sequence or character_data and character_data.sequence
-    if sequence and unit:damage():has_sequence(sequence) then
+    if previous~=workname and sequence and unit:damage():has_sequence(sequence) then
         unit:damage():run_sequence_simple(sequence)
+        if HenchmenU37.clear_armor_variant_cache then HenchmenU37.clear_armor_variant_cache(unit) end
     end
 
     return unit
@@ -211,114 +279,148 @@ function MenuSceneManager:set_henchmen_profile_preview(index)
         return false
     end
 
-    self:_delete_character_mask(unit)
-    _hu37_clear_preview_weapons(self, unit)
+    local key=unit:key()
+    self._hu37_render_cache=self._hu37_render_cache or {}
+    local cache=self._hu37_render_cache[key] or {}
+    self._hu37_render_cache[key]=cache
 
-    -- Update 37.1 exposes seven armor geometry sequences on its menu
-    -- mannequin; this is an armor-model selector, not a modern player-style.
-    HenchmenU37.apply_armor_variant(unit, loadout.armor_variant or "level_1")
-
-    local mask_id = loadout.mask
-    local mask_blueprint = loadout.mask_blueprint
-    if not mask_id and entry and entry.static_data then
-        mask_id = entry.static_data.ai_mask_id
-    end
-    if not mask_id then
-        mask_id = "dallas"
+    local armor_id=loadout.armor_variant or "level_1"
+    local appearance=preview_workname .. ":" .. armor_id
+    if cache.appearance~=appearance then
+        HenchmenU37.apply_armor_variant(unit,armor_id)
+        cache.appearance=appearance
     end
 
-    local mask_data = mask_id and tweak_data.blackmarket.masks[mask_id]
-    if mask_data and mask_data.unit then
-        if type(mask_blueprint) == "table" then
-            self:set_character_mask_by_id(mask_id, mask_blueprint, unit, nil)
-        else
-            self:set_character_mask(mask_data.unit, unit, nil, mask_id)
+    local mask_path,mask_id,mask_blueprint=_hu37_preview_mask(preview_workname,loadout)
+    local mask_signature=_hu37_signature({mask_path,mask_id,mask_blueprint})
+    if cache.mask~=mask_signature then
+        cache.mask=mask_signature
+        _hu37_delete_preview_mask(self,unit)
+        if mask_path then
+            local ready_clbk=type(mask_blueprint)=="table" and callback(self,self,"clbk_mask_loaded",mask_blueprint) or nil
+            self:set_character_mask(mask_path,unit,nil,mask_id,ready_clbk)
         end
     end
 
     local weapon_id
-    local primary_factory = loadout.primary_source_factory_id
-    local primary_blueprint = _hu37_blueprint(loadout.primary, loadout.primary_blueprint_string)
-    if primary_factory and primary_blueprint and tweak_data.weapon.factory[primary_factory] then
-        self:_hu37_set_preview_weapon(unit, primary_factory, primary_blueprint, "primary", loadout.primary_texture_switches)
-        weapon_id = loadout.primary_weapon_id
-    else
-        _hu37_clear_preview_weapons(self, unit)
-    end
-
-    local secondary_factory = loadout.secondary_source_factory_id
-    local secondary_blueprint = _hu37_blueprint(loadout.secondary, loadout.secondary_blueprint_string)
-    if secondary_factory and secondary_blueprint and tweak_data.weapon.factory[secondary_factory] then
-        self:_hu37_set_preview_weapon(unit, secondary_factory, secondary_blueprint, "secondary", loadout.secondary_texture_switches)
-    else
-        -- Missing secondary is intentionally hidden; clear only this slot.
-        local weapons = self._weapon_units[unit:key()]
-        local old = weapons and weapons.secondary
-        if old then
-            if alive(old.unit) then
-                old.unit:unlink()
-                old.unit:set_slot(0)
-                World:delete_unit(old.unit)
-            end
-            if old.name then
-                managers.dyn_resource:unload(Idstring("unit"), old.name, DynamicResourceManager.DYN_RESOURCES_PACKAGE, false)
-            end
-            weapons.secondary = nil
-            if not weapons.primary then
-                self._weapon_units[unit:key()] = nil
+    for _,slot in ipairs({"primary","secondary"}) do
+        local factory,blueprint,id=_hu37_preview_weapon(loadout,preview_workname,slot)
+        if slot=="primary" then weapon_id=id end
+        local switches=loadout[slot .. "_texture_switches"]
+        local signature=_hu37_signature({factory,blueprint,switches})
+        if cache[slot]~=signature then
+            cache[slot]=signature
+            if factory then
+                self:_hu37_set_preview_weapon(unit,factory,blueprint,slot,switches)
+            else
+                self:_delete_character_weapon(unit,slot)
             end
         end
     end
-
-    local category = weapon_id and tweak_data.weapon[weapon_id] and tweak_data.weapon[weapon_id].category
-    local pose_list = category and self._global_poses[category] or self._global_poses.generic
-    if type(pose_list) == "table" and #pose_list > 0 then
-        self:_set_character_unit_pose(pose_list[math.random(#pose_list)], unit)
-    else
-        self:_set_character_unit_pose("husk_rifle1", unit)
+    if cache.pose~=weapon_id or not cache.pose_set then
+        local category=weapon_id and tweak_data.weapon[weapon_id] and tweak_data.weapon[weapon_id].category
+        local pose_list=weapon_id and self._global_poses[weapon_id] or category and self._global_poses[category]
+        self:_set_character_unit_pose(type(pose_list)=="table" and pose_list[1] or "husk_rifle1",unit)
+        cache.pose=weapon_id
+        cache.pose_set=true
     end
 
     local pos, rot = self:get_henchmen_positioning(index)
     unit:set_position(pos)
     unit:set_rotation(rot)
-    self._character_visibilities[unit:key()] = true
+    local desired=self._hu37_visibility_by_index and self._hu37_visibility_by_index[index]
+    self._character_visibilities[unit:key()] = desired~=false
     self:_chk_character_visibility(unit)
 
     return true
 end
 
-function MenuSceneManager:_hu37_set_preview_weapon(unit, factory_id, blueprint, weapon_type, texture_switches)
-    self._hu37_pending_texture_switches = self._hu37_pending_texture_switches or {}
-    self._hu37_pending_texture_switches[unit:key()] = self._hu37_pending_texture_switches[unit:key()] or {}
-    self._hu37_pending_texture_switches[unit:key()][weapon_type] = texture_switches or {}
-    self:set_character_equipped_weapon(unit, factory_id, blueprint, weapon_type)
+-- Vanilla mask callback chooses the player's equipped character sequence.
+-- A crew mannequin has its own identity and must not use the player's mask.
+local native_mask_loaded=MenuSceneManager.clbk_mask_unit_loaded
+function MenuSceneManager:clbk_mask_unit_loaded(record,status,asset_type,asset_name)
+    local owner=record and record.unit
+    local workname=alive(owner) and self._hu37_preview_by_key and self._hu37_preview_by_key[owner:key()]
+    if not workname then return native_mask_loaded(self,record,status,asset_type,asset_name) end
+    if self._mask_units[owner:key()]~=record or record.ready or asset_name~=record.mask_name or status==false then return end
+    local align=owner:get_object(Idstring("Head"))
+    if not align then return end
+    local mask=self:_spawn_mask(record.mask_name,false,align:position(),align:rotation(),record.mask_id)
+    if not alive(mask) then return end
+    record.mask_unit=mask
+    record.ready=true
+    local converted=CriminalsManager.convert_old_to_new_character_workname(workname)
+    local char=tweak_data.blackmarket.characters.locked[converted] or tweak_data.blackmarket.characters[converted]
+    local td=tweak_data.blackmarket.masks[record.mask_id]
+    local seq=char and (td.skip_mask_on_sequence and char.mask_off_sequence or char.mask_on_sequence)
+    if seq and owner:damage():has_sequence(seq) then owner:damage():run_sequence_simple(seq) end
+    owner:link(align:name(),mask,mask:orientation_object():name())
+    if record.ready_clbk then record.ready_clbk(mask); record.ready_clbk=nil end
+    self:_chk_character_visibility(owner)
 end
 
-local _hu37_old_weapon_unit_loaded = MenuSceneManager.clbk_weapon_base_unit_loaded
-function MenuSceneManager:clbk_weapon_base_unit_loaded(params, ...)
-    local result = _hu37_old_weapon_unit_loaded(self, params, ...)
-    local owner = params and params.owner
-    if alive(owner) and self._hu37_pending_texture_switches then
-        local by_type = self._hu37_pending_texture_switches[owner:key()]
-        local texture_switches = by_type and by_type[params.type]
-        if texture_switches ~= nil then
-            local weapon_data = self._weapon_units and self._weapon_units[owner:key()]
-            local weapon_data_for_type = weapon_data and weapon_data[params.type]
-            local weapon_unit = weapon_data_for_type and weapon_data_for_type.unit
-            if alive(weapon_unit) and weapon_unit:base() and weapon_unit:base().set_texture_switches then
-                local weapon_base = weapon_unit:base()
-                weapon_base:set_texture_switches(texture_switches)
-                -- A streaming callback may finish assembly before this post-hook
-                -- receives control. Apply once more after assigning the switches
-                -- so both synchronous and asynchronous resource paths are safe.
-                if weapon_base.apply_texture_switches then
-                    weapon_base:apply_texture_switches()
-                end
-            end
-            by_type[params.type] = nil
-            if not next(by_type) then
-                self._hu37_pending_texture_switches[owner:key()] = nil
-            end
+-- Keep the crew body visible while individual equipment streams.
+local _hu37_native_visibility = MenuSceneManager._chk_character_visibility
+function MenuSceneManager:_chk_character_visibility(unit)
+    local key=unit:key()
+    if not (self._hu37_preview_by_key and self._hu37_preview_by_key[key]) then
+        return _hu37_native_visibility(self,unit)
+    end
+    local visible=self._character_visibilities[key] and true or false
+    self:_set_character_and_outfit_visibility(unit,visible)
+    if visible then
+        for _,data in pairs(self._weapon_units[key] or {}) do
+            if alive(data.unit) and not data.assembly_complete then self:_set_unit_enabled_tree(data.unit,false) end
+        end
+    end
+end
+
+-- Resource generations prevent a previous asynchronous assembly callback
+-- from completing or texturing a newer equipment request for the same slot.
+function MenuSceneManager:_hu37_set_preview_weapon(unit, factory_id, blueprint, weapon_type, texture_switches)
+    self:_delete_character_weapon(unit,weapon_type)
+    local key=unit:key()
+    local ids_name=Idstring(tweak_data.weapon.factory[factory_id].unit)
+    self._weapon_units[key]=self._weapon_units[key] or {}
+    local record={unit=false,name=ids_name,assembly_complete=false}
+    self._weapon_units[key][weapon_type]=record
+    local params={owner=unit,factory_id=factory_id,blueprint=blueprint,type=weapon_type,
+        _hu37_request=record,_hu37_texture_switches=texture_switches or {}}
+    managers.dyn_resource:load(Idstring("unit"),ids_name,DynamicResourceManager.DYN_RESOURCES_PACKAGE,
+        callback(self,self,"clbk_weapon_base_unit_loaded",params))
+    self:_chk_character_visibility(unit)
+end
+
+local function _hu37_current_weapon(scene,params)
+    local owner=params and params.owner
+    if not alive(owner) then return nil end
+    local weapons=scene._weapon_units[owner:key()]
+    return weapons and weapons[params.type]
+end
+local _hu37_old_weapon_unit_loaded=MenuSceneManager.clbk_weapon_base_unit_loaded
+function MenuSceneManager:clbk_weapon_base_unit_loaded(params,...)
+    if params and params._hu37_request and _hu37_current_weapon(self,params)~=params._hu37_request then return end
+    local result=_hu37_old_weapon_unit_loaded(self,params,...)
+    local record=params and params._hu37_request and _hu37_current_weapon(self,params)
+    if record and record==params._hu37_request and alive(record.unit) then
+        local base=record.unit:base()
+        if base and base.set_texture_switches then
+            base:set_texture_switches(params._hu37_texture_switches)
+            if base.apply_texture_switches then base:apply_texture_switches() end
+        end
+    end
+    return result
+end
+local _hu37_old_weapon_assembled=MenuSceneManager.clbk_weapon_assembly_complete
+function MenuSceneManager:clbk_weapon_assembly_complete(params,...)
+    if params and params._hu37_request and _hu37_current_weapon(self,params)~=params._hu37_request then return end
+    local result=_hu37_old_weapon_assembled(self,params,...)
+    local record=params and params._hu37_request and _hu37_current_weapon(self,params)
+    if record and record==params._hu37_request and alive(record.unit) then
+        local base=record.unit:base()
+        if base and base.set_texture_switches then
+            base:set_texture_switches(params._hu37_texture_switches)
+            if base.apply_texture_switches then base:apply_texture_switches() end
         end
     end
     return result
@@ -336,6 +438,7 @@ function MenuSceneManager:enter_henchmen_preview()
     end
 
     self._hu37_preview_active = true
+    self._hu37_visibility_by_index={true,true,true}
     self._hu37_previous_scene = self._current_scene_template
     self._hu37_restore_visibility = {}
 
@@ -365,6 +468,7 @@ function MenuSceneManager:leave_henchmen_preview()
     end
 
     self._hu37_preview_active = false
+    self._hu37_visibility_by_index={false,false,false}
     for index = 1, 3 do
         local unit = self._hu37_henchmen_characters and self._hu37_henchmen_characters[index]
         if alive(unit) then
@@ -405,6 +509,13 @@ Hooks:PostHook(MenuSceneManager, "init", "HenchmenU37_SetupHenchmenCharacters", 
     self:_hu37_setup_henchmen_characters()
 end)
 
+Hooks:PreHook(MenuSceneManager,"pre_unload","HenchmenU37_ReleasePreviewResources",function(self)
+    for _,unit in pairs(self._hu37_henchmen_characters or {}) do
+        if alive(unit) then _hu37_delete_character(self,unit) end
+    end
+    self._hu37_henchmen_characters={}
+end)
+
 
 -- API compatibility is attached in the MenuSceneManager hook itself, where
 -- Update 37.1's class is guaranteed to exist. This avoids relying on the load
@@ -439,7 +550,9 @@ end
 if not _hu37_has_scene_method("set_henchmen_visible") then
     function MenuSceneManager:set_henchmen_visible(visible, index)
         self._character_visibilities = self._character_visibilities or {}
+        self._hu37_visibility_by_index=self._hu37_visibility_by_index or {}
         local function set_one(profile_index)
+            self._hu37_visibility_by_index[profile_index]=visible==true
             local unit = self._hu37_henchmen_characters and self._hu37_henchmen_characters[profile_index]
             if alive(unit) then
                 self._character_visibilities[unit:key()] = visible == true

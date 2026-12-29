@@ -289,12 +289,8 @@ end
 
 if not MenuCallbackHandler.reset_crew_outfit then
     function MenuCallbackHandler:reset_crew_outfit()
-        if managers.menu_scene and managers.menu_scene.set_henchmen_visible then
-            managers.menu_scene:set_henchmen_visible(true)
-        end
-        if managers.menu_scene and managers.menu_scene.update_henchmen_previews then
-            managers.menu_scene:update_henchmen_previews()
-        end
+        local scene = managers.menu_scene
+        if scene and scene.set_henchmen_visible then scene:set_henchmen_visible(true) end
     end
 end
 
@@ -306,8 +302,32 @@ if not MenuCallbackHandler.reset_henchmen_player_override then
     end
 end
 
+-- Refresh only the 2D crew cards; the component retains the same scene.
 function CrewManagementGui:reload()
     self._hu37_refresh = true
+end
+
+function CrewManagementGui:_hu37_open_inventory(data)
+    data._hu37_crew_inventory = true
+    local component = managers.menu_component
+    if component then component._hu37_crew_inventory_pending = true end
+    managers.menu:open_node("blackmarket_node", {data})
+end
+
+-- Visual selections alone update the affected preview. Skills and abilities
+-- have no effect on its appearance. Nil index is reserved for priority changes.
+function CrewManagementGui:_hu37_refresh_after_selection(index, gui, visual)
+    if visual then
+        local scene = managers.menu_scene
+        if scene and scene.set_henchmen_profile_preview then
+            if index then
+                scene:set_henchmen_profile_preview(index)
+            else
+                for i = 1, 3 do scene:set_henchmen_profile_preview(i) end
+            end
+        end
+    end
+    (gui or self):reload()
 end
 
 -- Resolve the character shown for one Henchmen preview without requiring the
@@ -367,9 +387,7 @@ function CrewManagementGui:init(ws, fullscreen_ws, node)
 		managers.menu_component:close_contract_gui()
 	end
 	_hu37_verify_crew_loadout()
-	if MenuCallbackHandler and type(MenuCallbackHandler.reset_crew_outfit) == "function" then
-		MenuCallbackHandler:reset_crew_outfit()
-	end
+	if HenchmenU37 and HenchmenU37.ensure_localization then HenchmenU37.ensure_localization() end
 
 	if alive(CrewManagementGui.panel_crash_protection) then
 		CrewManagementGui.panel_crash_protection:parent():remove(CrewManagementGui.panel_crash_protection)
@@ -692,7 +710,7 @@ function CrewManagementGui:init(ws, fullscreen_ws, node)
 		layer = 40,
 		name = "back_button",
 		vertical = "bottom",
-		text = managers.localization:text("menu_back"),
+		text = _hu37_gui_localized("hu37_back", "BACK [ESC]"),
 		font_size = tweak_data.menu.pd2_large_font_size,
 		font = tweak_data.menu.pd2_large_font,
 		color = tweak_data.screen_colors.button_stage_3
@@ -703,9 +721,7 @@ function CrewManagementGui:init(ws, fullscreen_ws, node)
 	back_button:set_bottom(self._panel:h())
 	back_button:set_visible(managers.menu:is_pc_controller())
 
-	local back = CrewManagementGuiButton:new(self, function()
-		managers.menu:back(true)
-	end, true)
+	local back = CrewManagementGuiButton:new(self, callback(self, self, "back_pressed"), true)
 
 	back._panel = back_button
 	back._select_col = tweak_data.screen_colors.button_stage_2
@@ -801,7 +817,8 @@ function CrewManagementGui:create_mask_button(panel, index)
 	local loadout = managers.blackmarket:henchman_loadout(index)
 	local character = self:_hu37_get_henchmen_character(index) or managers.blackmarket:preferred_henchmen(index)
 	local texture = self:_hu37_get_mask_icon(loadout.mask, character)
-	local text = loadout.mask_slot and managers.blackmarket:get_mask_name_by_category_slot("masks", loadout.mask_slot) or managers.localization:text("menu_crew_defualt")
+	local text = loadout.mask_slot and managers.blackmarket:get_mask_name_by_category_slot("masks", loadout.mask_slot) or _hu37_gui_localized("hu37_default_mask", "Default mask")
+	if type(text) ~= "string" or text:sub(1,7) == "ERROR: " then text = _hu37_gui_localized("hu37_unknown_mask", "Unknown mask") end
 	local cat_text = managers.localization:to_upper_text("bm_menu_masks")
 
 	return CrewManagementGuiLoadoutItem:new(self, panel, texture and {
@@ -814,7 +831,16 @@ function CrewManagementGui:create_weapon_button(panel, index)
 	local data = managers.blackmarket:get_crafted_category_slot("primaries", loadout.primary_slot) or {}
 	local texture, rarity
 	if data.weapon_id then texture, rarity = _hu37_get_weapon_icon(managers.blackmarket, data.weapon_id, data.cosmetics) end
-	local text = loadout.primary_slot and managers.blackmarket:get_weapon_name_by_category_slot("primaries", loadout.primary_slot) or ""
+	local text = loadout.primary_slot and managers.blackmarket:get_weapon_name_by_category_slot("primaries", loadout.primary_slot) or nil
+	if not loadout.primary_slot and HenchmenU37 and HenchmenU37.get_default_weapon_id then
+		local weapon_id = HenchmenU37.get_default_weapon_id(self:_hu37_get_henchmen_character(index))
+		if weapon_id then
+			texture, rarity = _hu37_get_weapon_icon(managers.blackmarket, weapon_id)
+			local td = tweak_data.weapon[weapon_id]
+			text = td and _hu37_gui_localized(td.name_id, _hu37_gui_localized("hu37_default_weapon", "Default AI weapon"))
+		end
+	end
+	if not text or text == "" or string.sub(text,1,7) == "ERROR: " then text = _hu37_gui_localized("hu37_default_weapon", "Default AI weapon") end
 	local cat_text = managers.localization:to_upper_text("bm_menu_primaries")
 	local item = CrewManagementGuiLoadoutItem:new(self, panel, texture and {
 		layer = 1,
@@ -846,7 +872,7 @@ function CrewManagementGui:create_ability_button(panel, index)
 
 	if data then
 		texture, texture_rect = tweak_data.hud_icons:get_icon_data(data.icon)
-		text = managers.localization:text(data.name_id)
+		text = _hu37_gui_localized(data.name_id, _hu37_gui_localized("hu37_unknown_ability", "Unknown ability"))
 	else
 		texture = "guis/textures/pd2/add_icon"
 		text = managers.localization:to_upper_text("menu_loadout_empty")
@@ -866,7 +892,7 @@ function CrewManagementGui:create_skill_button(panel, index)
 
 	if data then
 		texture, texture_rect = tweak_data.hud_icons:get_icon_data(data.icon)
-		text = managers.localization:text(data.name_id)
+		text = _hu37_gui_localized(data.name_id, _hu37_gui_localized("hu37_unknown_skill", "Unknown skill"))
 	else
 		texture = "guis/textures/pd2/add_icon"
 		text = managers.localization:to_upper_text("menu_loadout_empty")
@@ -901,17 +927,23 @@ function CrewManagementGui:create_suit_button(panel, index)
     }, name, category_text, callback(self, self, "open_suit_menu", index), callback(self, self, "previous_suit", index), callback(self, self, "next_suit", index))
 end
 function CrewManagementGui:close()
-	if self._panel then
-		self._panel:parent():remove(self._panel)
-
-		CrewManagementGui.panel_crash_protection = nil
-	end
-
-	WalletGuiObject.close_wallet(self._panel)
+	-- Close wallet while its parent is still alive; calling it after removal
+	-- can fault and leave stale wallet references on the next open.
+	if WalletGuiObject and WalletGuiObject.close_wallet then WalletGuiObject.close_wallet(self._panel) end
+	if alive(self._panel) then self._panel:parent():remove(self._panel) end
+	if CrewManagementGui.panel_crash_protection == self._panel then CrewManagementGui.panel_crash_protection = nil end
+	self._panel = nil
 	_hu37_verify_crew_loadout()
-	if managers.menu_scene and type(managers.menu_scene.set_henchmen_visible) == "function" then
-		managers.menu_scene:set_henchmen_visible(false)
-	end
+end
+
+function CrewManagementGui:back_pressed()
+	local system = managers.system_menu
+	if system and system:is_active() and not system:is_closing() then return true end
+	if self._hu37_renaming and type(self._hu37_rename_cancel) == "function" then self:_hu37_rename_cancel(); return true end
+	if self._hu37_back_pending then return true end
+	self._hu37_back_pending = true
+	managers.menu:back(true)
+	return true
 end
 
 function CrewManagementGui:create_button(panel, string, func)
@@ -1147,8 +1179,7 @@ function CrewManagementGui:mouse_pressed(button, x, y)
 	for k, v in pairs(self._buttons_no_nav or {}) do
 		if v:inside(x, y) then
 			v:trigger()
-
-			break
+			return true
 		end
 	end
 
@@ -1405,9 +1436,7 @@ function CrewManagementGui:open_custom_menu(params, category, custom_w, custom_h
 		weapon_category = managers.localization:text("bm_menu_" .. category)
 	}
 
-	managers.menu:open_node("blackmarket_node", {
-		new_node_data
-	})
+	self:_hu37_open_inventory(new_node_data)
 end
 
 function CrewManagementGui:open_ability_menu(henchman_index)
@@ -1484,9 +1513,7 @@ function CrewManagementGui:open_character_menu(henchman_index)
 		weapon_category = managers.localization:text("bm_menu_" .. category) .. " " .. tostring(henchman_index)
 	}
 
-	managers.menu:open_node("blackmarket_node", {
-		new_node_data
-	})
+	self:_hu37_open_inventory(new_node_data)
 end
 
 function CrewManagementGui:_create_member_loadout_map(member_name)
@@ -1526,9 +1553,7 @@ function CrewManagementGui:open_weapon_category_menu(category, henchman_index)
 	}
 	new_node_data.search_box_disconnect_callback_name = "on_search_item"
 
-	managers.menu:open_node("blackmarket_node", {
-		new_node_data
-	})
+	self:_hu37_open_inventory(new_node_data)
 end
 
 function CrewManagementGui:previous_weapon_category(henchman_index)
@@ -1585,9 +1610,7 @@ function CrewManagementGui:open_mask_category_menu(henchman_index)
 	}
 	new_node_data.search_box_disconnect_callback_name = "on_search_item"
 
-	managers.menu:open_node("blackmarket_node", {
-		new_node_data
-	})
+	self:_hu37_open_inventory(new_node_data)
 end
 
 function CrewManagementGui:previous_mask(henchman_index)
@@ -1673,7 +1696,7 @@ function CrewManagementGui:open_suit_menu(henchman_index)
     if managers.menu_scene and type(managers.menu_scene.set_henchmen_player_override) == "function" then
         pcall(managers.menu_scene.set_henchmen_player_override, managers.menu_scene, henchman_index)
     end
-    managers.menu:open_node("blackmarket_node", {node_data})
+    self:_hu37_open_inventory(node_data)
 end
 function CrewManagementGui:previous_suit(henchman_index)
     local ids = _hu37_get_armor_ids()

@@ -4,7 +4,7 @@ _G.HenchmenU37 = {}
 _G.MenuSceneManager = {
     clbk_weapon_base_unit_loaded = function() return true end
 }
-_G.Hooks = {PostHook = function() end}
+_G.Hooks = {PostHook = function() end, PreHook = function() end}
 
 dofile("hooks/menuscenemanager.lua")
 

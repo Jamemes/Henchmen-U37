@@ -231,6 +231,7 @@ end
 if type(BlackMarketManager) == "table" and not _hu37_has_method(BlackMarketManager, "crafted_mask_unlocked") then
     function BlackMarketManager:crafted_mask_unlocked(slot)
         local crafted = self:get_crafted_category_slot("masks", slot)
+        if crafted and crafted.mask_id == "character_locked" then return true end
         if not crafted or not self:is_mask_slot_unlocked(slot) then
             return false
         end
@@ -424,6 +425,18 @@ end
 -- has armor geometry variants instead, so the same original slot opens a native
 -- BlackMarket grid populated with the seven U37 armor sequences.
 if CrewManagementGui then
+    local function _hu37_refresh(self, index, gui, visual)
+        if self._hu37_refresh_after_selection then
+            return self:_hu37_refresh_after_selection(index, gui, visual)
+        end
+        return (gui or self):reload()
+    end
+    local function _hu37_open_inventory(self, data)
+        if self._hu37_open_inventory then return self:_hu37_open_inventory(data) end
+        data._hu37_crew_inventory = true
+        HenchmenU37._crew_inventory_pending = true
+        return managers.menu:open_node("blackmarket_node", {data})
+    end
     local function index_of(list, value)
         for i, item in ipairs(list) do
             if item == value then return i end
@@ -455,7 +468,7 @@ if CrewManagementGui then
         }
         new_node_data.topic_id = "hu37_armor_slot"
         new_node_data.topic_params = {weapon_category = _hu37_localized("hu37_armor_slot", "Armor model")}
-        managers.menu:open_node("blackmarket_node", {new_node_data})
+        _hu37_open_inventory(self, new_node_data)
     end
 
     function CrewManagementGui:populate_armor_variants(index, data, gui)
@@ -496,10 +509,7 @@ if CrewManagementGui then
             Application:error("[HenchmenU37] Could not set armor variant", index, data.name, reason)
             return
         end
-        if managers.menu_scene and managers.menu_scene.set_henchmen_profile_preview then
-            managers.menu_scene:set_henchmen_profile_preview(index)
-        end
-        (gui or self):reload()
+        _hu37_refresh(self, index, gui, true)
     end
 
     function CrewManagementGui:previous_suit(index)
@@ -512,7 +522,7 @@ if CrewManagementGui then
         local current = loadout.armor_variant or "level_1"
         local position = index_of(ids, current) or 1
         local next_id = ids[position - 1] or ids[#ids]
-        if next_id then managers.blackmarket:set_henchman_armor_variant(index, next_id); self:reload() end
+        if next_id then managers.blackmarket:set_henchman_armor_variant(index, next_id); _hu37_refresh(self, index, self, true) end
     end
 
     function CrewManagementGui:next_suit(index)
@@ -526,7 +536,7 @@ if CrewManagementGui then
         local current = loadout.armor_variant or "level_1"
         local position = index_of(ids, current) or 0
         local next_id = ids[position % #ids + 1]
-        if next_id then managers.blackmarket:set_henchman_armor_variant(index, next_id); self:reload() end
+        if next_id then managers.blackmarket:set_henchman_armor_variant(index, next_id); _hu37_refresh(self, index, self, true) end
     end
 
     -- Modern suit/glove pages do not exist in Update 37.1. Keep all callbacks
@@ -575,6 +585,29 @@ if CrewManagementGui then
         return category and HenchmenU37.crew_blackmarket_boolean("is_weapon_category_allowed_for_crew", category)
     end
 
+    local function _hu37_add_default_weapon_row(index, data, category, loadout, crew_gui)
+        local character = crew_gui._hu37_get_henchmen_character and crew_gui:_hu37_get_henchmen_character(index) or ({"russian", "german", "spanish"})[index]
+        local slot_type = category == "secondaries" and "secondary" or "primary"
+        local id = HenchmenU37.get_default_weapon_id and HenchmenU37.get_default_weapon_id(character, slot_type)
+        local weapon_tweak = id and tweak_data.weapon[id]
+        local name = _hu37_localized("menu_crew_defualt", "Default")
+        if weapon_tweak and weapon_tweak.name_id then
+            name = name .. " (" .. _hu37_localized(weapon_tweak.name_id, id) .. ")"
+        end
+        local icon = id and managers.blackmarket.get_weapon_icon_path and managers.blackmarket:get_weapon_icon_path(id)
+        local selected = not loadout[slot_type]
+        local row = {slot = 0, name = id or "default", name_localized = name,
+            raw_name_localized = name, category = category, unlocked = true, equipped = selected,
+            bitmap_texture = icon, global_value = "normal", hu37_default_weapon = true,
+            is_loadout = true, buttons = selected and {} or {"w_equip"}}
+        table.insert(data, 1, row)
+        local columns = data.override_slots and data.override_slots[1] or 3
+        while #data % columns ~= 0 do
+            table.insert(data, {name = "empty", name_localized = "", category = category, slot = #data,
+                unlocked = true, equipped = false, empty_slot = true, buttons = {}})
+        end
+    end
+
     function CrewManagementGui:populate_primaries(index, data, gui)
         gui = gui or (managers.menu_component and managers.menu_component._blackmarket_gui)
         if not gui or not gui.populate_weapon_category then return end
@@ -595,6 +628,7 @@ if CrewManagementGui then
             item.comparision_data = nil
             item.mini_icons = nil
         end
+        _hu37_add_default_weapon_row(index, data, "primaries", loadout, self)
     end
 
     function CrewManagementGui:populate_masks(index, data, gui)
@@ -602,12 +636,34 @@ if CrewManagementGui then
         if not gui or not gui.populate_masks then return end
         gui:populate_masks(data)
         local loadout = managers.blackmarket:henchman_loadout(index)
+        local character = self._hu37_get_henchmen_character and self:_hu37_get_henchmen_character(index) or ({"russian", "german", "spanish"})[index]
+        local default_selected = not loadout.mask or loadout.mask == "character_locked"
+        local found_default = false
         for _, item in ipairs(data) do
             item.buttons = {}
-            item.equipped = item.slot and loadout.mask_slot == item.slot or false
-            if item.slot and not item.empty_slot and item.name ~= "empty" and item.unlocked then
-                table.insert(item.buttons, item.equipped and "custom_unselect" or "m_equip")
+            if item.name == "character_locked" then
+                found_default = true
+                item.hu37_default_mask = true
+                item.unlocked = true
+                item.equipped = default_selected
+                item.name_localized = _hu37_localized("menu_crew_defualt", "Default")
+                item.raw_name_localized = item.name_localized
+                item.bitmap_texture = _hu37_get_mask_icon_path("character_locked", character) or item.bitmap_texture
+                item.lock_texture, item.lock_text, item.dlc_locked = nil, nil, nil
+                if not default_selected then table.insert(item.buttons, "m_equip") end
+            else
+                item.equipped = item.slot and loadout.mask_slot == item.slot or false
+                if item.slot and not item.empty_slot and item.name ~= "empty" and item.unlocked then
+                    table.insert(item.buttons, item.equipped and "custom_unselect" or "m_equip")
+                end
             end
+        end
+        if not found_default then
+            local row = {slot = 0, name = "character_locked", category = "masks", unlocked = true,
+                name_localized = _hu37_localized("menu_crew_defualt", "Default"), global_value = "normal",
+                bitmap_texture = _hu37_get_mask_icon_path("character_locked", character), hu37_default_mask = true,
+                equipped = default_selected, buttons = default_selected and {} or {"m_equip"}}
+            table.insert(data, 1, row)
         end
     end
 
@@ -628,7 +684,7 @@ if CrewManagementGui then
                     slot = count,
                     name = name,
                     name_id = def.name_id,
-                    name_localized = managers.localization:text(def.name_id),
+                    name_localized = _hu37_localized(def.name_id, (name:gsub("^crew_ai_", ""):gsub("^crew_", ""):gsub("_", " "))),
                     bitmap_texture = texture,
                     hu37_texture_rect = rect,
                     category = category,
@@ -681,12 +737,12 @@ if CrewManagementGui then
             local weapon = crafted and tweak_data.weapon[crafted.weapon_id]
             if crafted and crew_weapon_allowed(weapon) then
                 local ok = managers.blackmarket:set_henchman_weapon(index, "primaries", slot)
-                if ok then gui:reload(); return end
+                if ok then _hu37_refresh(gui, index, gui, true); return end
             end
             slot = slot + direction
         end
         managers.blackmarket:set_henchman_weapon(index, "primaries", nil)
-        gui:reload()
+        _hu37_refresh(gui, index, gui, true)
     end
 
     function CrewManagementGui:previous_weapon_category(index)
@@ -697,49 +753,37 @@ if CrewManagementGui then
         return _hu37_cycle_weapon(self, index, 1)
     end
 
-    function CrewManagementGui:previous_mask(index)
+    function CrewManagementGui:_hu37_cycle_mask(index, direction)
         local loadout = managers.blackmarket:henchman_loadout(index)
-        local current = loadout.mask_slot or 1
-        local crafted = managers.blackmarket:get_crafted_category("masks") or {}
-        local max_slots = tweak_data.gui.MAX_MASK_SLOTS or 72
-        for slot = current - 1, 1, -1 do
-            if crafted[slot] and HenchmenU37.crew_blackmarket_boolean("crafted_mask_unlocked", slot) then
-                managers.blackmarket:set_henchman_mask(index, slot); return self:reload()
+        local current = loadout.mask_slot or 0
+        local slots = {0}
+        for slot, crafted in pairs(managers.blackmarket:get_crafted_category("masks") or {}) do
+            if type(slot) == "number" and slot > 0 and crafted.mask_id ~= "character_locked"
+                and HenchmenU37.crew_blackmarket_boolean("crafted_mask_unlocked", slot) then
+                table.insert(slots, slot)
             end
         end
-        for slot = max_slots, current + 1, -1 do
-            if crafted[slot] and HenchmenU37.crew_blackmarket_boolean("crafted_mask_unlocked", slot) then
-                managers.blackmarket:set_henchman_mask(index, slot); return self:reload()
-            end
-        end
-        managers.blackmarket:set_henchman_mask(index, nil)
-        return self:reload()
+        table.sort(slots)
+        local pos = index_of(slots, current) or 1
+        local target = slots[((pos - 1 + direction) % #slots) + 1]
+        if target == current then return end
+        local ok = managers.blackmarket:set_henchman_mask(index, target)
+        if ok then return _hu37_refresh(self, index, self, true) end
+    end
+
+    function CrewManagementGui:previous_mask(index)
+        return self:_hu37_cycle_mask(index, -1)
     end
 
     function CrewManagementGui:next_mask(index)
-        local loadout = managers.blackmarket:henchman_loadout(index)
-        local current = loadout.mask_slot or 0
-        local crafted = managers.blackmarket:get_crafted_category("masks") or {}
-        local max_slots = tweak_data.gui.MAX_MASK_SLOTS or 72
-        for slot = current + 1, max_slots do
-            if crafted[slot] and HenchmenU37.crew_blackmarket_boolean("crafted_mask_unlocked", slot) then
-                managers.blackmarket:set_henchman_mask(index, slot); return self:reload()
-            end
-        end
-        for slot = 1, current - 1 do
-            if crafted[slot] and HenchmenU37.crew_blackmarket_boolean("crafted_mask_unlocked", slot) then
-                managers.blackmarket:set_henchman_mask(index, slot); return self:reload()
-            end
-        end
-        managers.blackmarket:set_henchman_mask(index, nil)
-        return self:reload()
+        return self:_hu37_cycle_mask(index, 1)
     end
 
     function CrewManagementGui:select_weapon(index, data, gui)
         if not data or not data.slot then return end
         local category = data.category or "primaries"
         local slot
-        if not data.equipped then
+        if not data.equipped and not data.hu37_default_weapon then
             slot = data.slot
         end
         local ok, reason = managers.blackmarket:set_henchman_weapon(index, category, slot)
@@ -747,16 +791,13 @@ if CrewManagementGui then
             Application:error("[HenchmenU37] Could not set crew weapon", index, category, slot, reason)
             return
         end
-        if managers.menu_scene and managers.menu_scene.set_henchmen_profile_preview then
-            managers.menu_scene:set_henchmen_profile_preview(index)
-        end
-        (gui or self):reload()
+        _hu37_refresh(self, index, gui, true)
     end
 
     function CrewManagementGui:select_mask(index, data, gui)
         if not data then return end
         local slot
-        if not data.equipped then
+        if not data.equipped and not data.hu37_default_mask then
             slot = data.slot
         end
         local ok, reason = managers.blackmarket:set_henchman_mask(index, slot)
@@ -764,10 +805,7 @@ if CrewManagementGui then
             Application:error("[HenchmenU37] Could not set crew mask", index, slot, reason)
             return
         end
-        if managers.menu_scene and managers.menu_scene.set_henchmen_profile_preview then
-            managers.menu_scene:set_henchmen_profile_preview(index)
-        end
-        (gui or self):reload()
+        _hu37_refresh(self, index, gui, true)
     end
 
     function CrewManagementGui:select_skill(params, data, gui)
@@ -783,7 +821,7 @@ if CrewManagementGui then
             Application:error("[HenchmenU37] Could not assign crew " .. category, index, data.name, reason)
             return
         end
-        (gui or self):reload()
+        _hu37_refresh(self, index, gui, false)
     end
 
     function CrewManagementGui:select_ability(index, data, gui)
@@ -807,7 +845,7 @@ if CrewManagementGui then
         }
         new_node_data.topic_id = "bm_menu_" .. category
         new_node_data.topic_params = {weapon_category = _hu37_localized("bm_menu_" .. category, category)}
-        managers.menu:open_node("blackmarket_node", {new_node_data})
+        _hu37_open_inventory(self, new_node_data)
     end
 
     function CrewManagementGui:select_characters(data, gui)
@@ -820,12 +858,12 @@ if CrewManagementGui then
             for i = 1, 3 do if not preferred[i] then free_index = i; break end end
             managers.blackmarket:set_preferred_henchmen(free_index or 3, data.name)
         end
-        (gui or self):reload()
+        _hu37_refresh(self, nil, gui, true)
     end
 
     function CrewManagementGui:clear_character_order(data, gui)
         for i = 1, 3 do managers.blackmarket:set_preferred_henchmen(i, nil) end
-        (gui or self):reload()
+        _hu37_refresh(self, nil, gui, true)
     end
 
     -- The current port only exposes the primary slot in the original loadout
@@ -844,7 +882,7 @@ if CrewManagementGui then
         }
         node_data.topic_id = "bm_menu_" .. category
         node_data.topic_params = {weapon_category = managers.localization:text("bm_menu_weapons")}
-        managers.menu:open_node("blackmarket_node", {node_data})
+        _hu37_open_inventory(self, node_data)
     end
 
     function CrewManagementGui:open_mask_category_menu(index)
@@ -859,7 +897,7 @@ if CrewManagementGui then
         node_data.custom_callback = {m_equip = callback(self, self, "select_mask", index), custom_unselect = callback(self, self, "select_mask", index)}
         node_data.topic_id = "bm_menu_masks"
         node_data.topic_params = {weapon_category = managers.localization:text("bm_menu_masks")}
-        managers.menu:open_node("blackmarket_node", {node_data})
+        _hu37_open_inventory(self, node_data)
     end
 
     function CrewManagementGui:create_pages(new_node_data, params, identifier, selected_slot, rows, columns, max_pages, name_id)

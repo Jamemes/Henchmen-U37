@@ -28,23 +28,97 @@ function NewNPCRaycastWeaponBase:set_team_ai_ap_rounds(state)
     self._can_shoot_through_wall = self._has_ap_rounds or self._hu37_original_can_shoot_through_wall
 end
 
+-- Crafted stats are looked up from the selected player weapon, not the NPC
+-- template. U37's player base resolves stats.damage through the shared lookup
+-- array and multiplies the resulting value by stats_modifiers.damage.
+local old_update_damage = NewNPCRaycastWeaponBase.update_damage
+
+local function hu37_player_weapon_data(weapon)
+    return tweak_data.weapon[weapon._hu37_weapon_id or weapon._name_id] or {}
+end
+
+local function hu37_player_factory(weapon)
+    local manager = managers.weapon_factory
+    if manager and manager.get_factory_id_by_weapon_id then
+        local ok, id = pcall(manager.get_factory_id_by_weapon_id, manager, weapon._hu37_weapon_id)
+        if ok and id and tweak_data.weapon.factory and tweak_data.weapon.factory[id] then
+            return id
+        end
+    end
+    return weapon._factory_id
+end
+
+function NewNPCRaycastWeaponBase:hu37_crafted_fire_mode()
+    local data = hu37_player_weapon_data(self)
+    local factory = managers.weapon_factory
+    if factory and factory.has_perk and self._blueprint then
+        local factory_id = hu37_player_factory(self)
+        if factory:has_perk("fire_mode_auto", factory_id, self._blueprint) then return "auto" end
+        if factory:has_perk("fire_mode_single", factory_id, self._blueprint) then return "single" end
+    end
+    return data.FIRE_MODE == "auto" and "auto" or "single"
+end
+
+function NewNPCRaycastWeaponBase:hu37_crafted_fire_interval()
+    local data = hu37_player_weapon_data(self)
+    local mode = self:hu37_crafted_fire_mode()
+    -- U37 Thanatos has single.fire_rate=20, but the actual player firing
+    -- cadence uses fire_mode_data.fire_rate=1.5; use that same field first.
+    return math.max(0.01, tonumber(data.fire_mode_data and data.fire_mode_data.fire_rate)
+        or tonumber(data[mode] and data[mode].fire_rate) or 1)
+end
+
+function NewNPCRaycastWeaponBase:update_damage(...)
+    if not self._hu37_use_player_stats then
+        if old_update_damage then return old_update_damage(self, ...) end
+        return
+    end
+    local data = hu37_player_weapon_data(self)
+    local manager = managers.weapon_factory
+    local factory_id = hu37_player_factory(self)
+    local parts = {}
+    if manager and manager.get_stats and factory_id and self._blueprint then
+        local ok, result = pcall(manager.get_stats, manager, factory_id, self._blueprint)
+        if not ok and factory_id ~= self._factory_id then
+            ok, result = pcall(manager.get_stats, manager, self._factory_id, self._blueprint)
+        end
+        if ok and type(result) == "table" then parts = result end
+    end
+    local levels = tweak_data.weapon.stats and tweak_data.weapon.stats.damage
+    local index = data.stats and tonumber(data.stats.damage)
+    local damage = tonumber(data.DAMAGE) or 1
+    if index and levels and #levels > 0 then
+        index = math.max(1, math.min(#levels, math.floor(index + (tonumber(parts.damage) or 0))))
+        damage = levels[index] or damage
+        damage = damage * (data.stats_modifiers and data.stats_modifiers.damage or 1)
+    end
+    self._damage = damage
+    self._hu37_damage_blueprint = self._blueprint
+    self._hu37_damage_factory = self._factory_id
+    self._hu37_damage_weapon_id = self._hu37_weapon_id
+    -- Refresh the selected weapon's intrinsic penetration flags, preserving
+    -- the existing Team AI AP skill and any explicit crafted-ammo overrides.
+    if manager and manager.get_ammo_data_from_weapon and factory_id and self._blueprint then
+        local ok, ammo = pcall(manager.get_ammo_data_from_weapon, manager, factory_id, self._blueprint)
+        if ok then self._ammo_data = ammo or {} end
+    end
+    local ammo = self._ammo_data or {}
+    for _, kind in ipairs({"enemy", "shield", "wall"}) do
+        local key = "can_shoot_through_" .. kind
+        local native = ammo[key]
+        if native == nil then native = data[key] end
+        self["_hu37_original_" .. key] = native and true or false
+        self["_" .. key] = self._has_ap_rounds or native and true or false
+    end
+    self._hu37_shoot_through_defaults_captured = true
+    self._armor_piercing_chance = math.max(0, math.min(1,
+        ((data.armor_piercing_chance or 0) + (ammo.armor_piercing_add or 0)) * (ammo.armor_piercing_mul or 1)))
+end
+
 function NewNPCRaycastWeaponBase:trigger_held(...)
     if self._hu37_use_player_stats then
-        local fired
-        local now = Application:time()
-        self._next_fire_allowed = self._next_fire_allowed or -1000
-        if self._next_fire_allowed <= now then
-            fired = self:fire(...)
-            if fired then
-                -- Match the current game's NewNPCRaycastWeaponBase cadence:
-                -- Team AI uses the selected weapon's native auto.fire_rate,
-                -- not the local player's temporary/skill fire-rate upgrades.
-                local weapon_tweak = tweak_data.weapon[self._hu37_weapon_id or self._name_id] or {}
-                local fire_rate = weapon_tweak.auto and weapon_tweak.auto.fire_rate or 0.1
-                self._next_fire_allowed = self._next_fire_allowed + fire_rate
-            end
-        end
-        return fired
+        -- All crafted firing entry points share the same deadline in fire().
+        return self:fire(...)
     end
     return _old_npc_trigger_held(self, ...)
 end
@@ -56,6 +130,16 @@ function NewNPCRaycastWeaponBase:fire(from_pos, direction, dmg_mul, shoot_player
     if not self._hu37_use_player_stats then
         return _old_npc_fire(self, from_pos, direction, dmg_mul, shoot_player, spread_mul, autohit_mul, suppr_mul, target_unit)
     end
+
+    local now = Application:time()
+    if now < (self._next_fire_allowed or -1000) then return nil end
+    if self._hu37_damage_weapon_id ~= self._hu37_weapon_id or self._hu37_damage_blueprint ~= self._blueprint or self._hu37_damage_factory ~= self._factory_id then
+        self:update_damage()
+    end
+    -- Anchor to the actual shot time: the initial -1000 deadline must not
+    -- accumulate hundreds of overdue shots or let a single-shot fire per frame.
+    self._next_fire_allowed = now + self:hu37_crafted_fire_interval()
+    self._hu37_last_shot_time = now
 
     if alive(self._obj_fire) and self._muzzle_effect_table then
         World:effect_manager():spawn(self._muzzle_effect_table)
@@ -76,7 +160,7 @@ end
 
 local function _hu37_get_part_spread_stats(weapon)
     local factory_manager = managers.weapon_factory
-    local factory_id = weapon._factory_id
+    local factory_id = hu37_player_factory(weapon)
     local blueprint = weapon._blueprint
     if not factory_manager or not factory_id or type(blueprint) ~= "table" or not factory_manager._part_data then
         return 0, nil
@@ -142,7 +226,7 @@ function NewNPCRaycastWeaponBase:_get_spread(user_unit)
     if base_index and type(spread_levels) == "table" and #spread_levels > 0 then
         local index = math.floor(base_index + (self._hu37_spread_bonus or 0) + 0.5)
         index = math.max(1, math.min(#spread_levels, index))
-        local spread_multiplier = tonumber(spread_levels[index]) or self._spread or 3
+        local spread_multiplier = (tonumber(spread_levels[index]) or self._spread or 3) * (weapon_tweak.stats_modifiers and weapon_tweak.stats_modifiers.spread or 1)
         return HenchmenU37.calculate_weapon_spread_axes(weapon_tweak, spread_multiplier, movement and movement._moving, self._hu37_spread_multi)
     end
 
@@ -183,7 +267,7 @@ function NewNPCRaycastWeaponBase:get_damage_falloff(damage, col_ray, user_unit)
 end
 
 local function hu37_queue_ap_continuation(weapon, col_ray, hit_unit, user_unit, direction, dmg_mul, shoot_player, spread_mul, autohit_mul, suppr_mul, shoot_through_data, ray_distance)
-    if not weapon._is_team_ai or not weapon._has_ap_rounds or not col_ray or not col_ray.unit then
+    if not col_ray or not col_ray.unit or not (weapon._can_shoot_through_enemy or weapon._can_shoot_through_shield or weapon._can_shoot_through_wall) then
         return
     end
 
@@ -208,9 +292,10 @@ local function hu37_queue_ap_continuation(weapon, col_ray, hit_unit, user_unit, 
         end
     end
 
-    if not hit_unit and not is_shoot_through and not is_shield and not is_wall then
-        return
-    end
+    if hit_unit and not weapon._can_shoot_through_enemy then return end
+    if is_shield and not weapon._can_shoot_through_shield then return end
+    if (is_wall or is_shoot_through) and not weapon._can_shoot_through_wall then return end
+    if not hit_unit and not is_shoot_through and not is_shield and not is_wall then return end
 
     local ray_data = shoot_through_data or {
         kills = 0,
@@ -267,8 +352,16 @@ function NewNPCRaycastWeaponBase:_fire_raycast(user_unit, from_pos, direction, d
         spread_right = direction:cross(math.UP):normalized()
         spread_up = direction:cross(spread_right):normalized()
     end
-    local base_damage = self._damage * (dmg_mul or 1)
-    local ray_distance = shoot_through_data and shoot_through_data.ray_distance or 20000
+    -- CopActionShoot supplies NPC usage falloff.dmg_mul. The selected player
+    -- weapon already supplies its own damage and falloff; do not scale twice.
+    local base_damage = self._damage
+    local range = 20000
+    if is_shotgun then
+        local ammo = self._ammo_data or {}
+        range = ammo.damage_far or weapon_tweak.damage_far or range
+        range = range * (ammo.damage_far_mul or 1)
+    end
+    local ray_distance = shoot_through_data and shoot_through_data.ray_distance or range
     local ray_from_unit = shoot_through_data and alive(shoot_through_data.ray_from_unit) and shoot_through_data.ray_from_unit or nil
     local alert_rays = self._alert_events and {} or nil
     local pellet_hits = is_shotgun and {} or nil
