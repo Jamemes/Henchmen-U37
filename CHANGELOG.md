@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.18-alpha
+
+- Bypass the injected texture path that still rendered crew skill and ability grids fully transparent in the reported U37 screenshot. Render the actual original DDS white-alpha artwork (including Empty) through native GUI rectangles, with no texture-cache or atlas sampling dependency.
+- Preserve all 17 source icon silhouettes with deterministic 48×48 alpha-mask geometry, retain localized fallback text, and leave ordinary inventory item rendering unchanged.
+- Verify startup, all 17 distinct icon shapes, crew-row rendering and all eight grid cells in a texture-independent regression. All 25 Lua tests and 54 syntax checks pass; live Diesel engine validation remains pending.
+
 ## 0.10.17-alpha
 
 - Rename the localized start-menu entry to Crew Management and insert it directly after Skills using U37.1's native menu API. Hide the ported root's native rows and background to eliminate overlapping legacy options, while preserving native Back/ESC, inventory visits and normal menu restoration.

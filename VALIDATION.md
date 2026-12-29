@@ -1,10 +1,10 @@
-# Henchmen U37 0.10.17-alpha
+# Henchmen U37 0.10.18-alpha
 
 - Target game version 37.1
-- 52 Lua files parsed and 24 standalone tests passed
-- 25 BLT hooks, 3 runtime helper scripts and 107 matched English/Russian localization keys
-- Five original DDS textures verified byte-for-byte from supplied archive
-- Install ZIP with 40 files; all CRCs and individual source bytes verified
-- SHA-256 `eb990aab4234c69f7be30a195dc3f9b406d7a7d6aaf464140bc527b4fe4d96fb`
+- 54 Lua files parsed and 25 standalone tests passed
+- 25 BLT hooks, 4 runtime helper scripts and 107 matched localization keys
+- 17 original DDS-derived alpha masks verified; native GUI rectangles bypass the invisible texture path
+- Install ZIP with 41 files; all CRCs and individual source bytes verified
+- SHA-256 `d7f2327a086c0c0a8d7033d4cde4bb79b94fc4df207028330d5c9f4d7504b5a4`
 
-See [TESTING.md](TESTING.md). Engine rendering, AI movement and multiplayer testing remain outstanding.
+See [TESTING.md](TESTING.md). Live engine rendering remains outstanding.

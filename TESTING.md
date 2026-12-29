@@ -1,3 +1,11 @@
+# Validation for 0.10.18-alpha
+
+The 0.10.17 in-game screenshot showed the native skill grid and equipped border without visible images. The crew grid now bypasses DDS registration/rendering entirely. The original white-alpha art is deterministically resampled to 48×48 and encoded in merged, nonoverlapping native rectangle runs by tools/build_crew_icon_art.py. Reconstruction is checked against every quantized input pixel.
+
+- tests/crew_art_native.lua exercises the real startup helper (no skill/ability/Empty DDS registration), all 17 distinct icons, crew-row rendering and the native slot initialization bridge for eight visible skills; ordinary inventory remains unchanged.
+- All 25 standalone Lua harnesses pass, all 54 Lua files parse, and both localization catalogs and manifest validate.
+- Live visual check: open Crew Skill and Crew Ability lists, confirm all source icons are visible, select and remove a skill, verify the main Crew Management rows and Empty icon. This is not a live game test.
+
 # Validation for 0.10.17-alpha
 
 All 24 standalone Lua harnesses pass in separate texlua processes; all 52 Lua files parse. New and extended cases include:

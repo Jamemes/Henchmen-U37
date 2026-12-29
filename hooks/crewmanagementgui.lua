@@ -779,6 +779,14 @@ end
 HenchmenU37 = HenchmenU37 or {}
 function HenchmenU37.crew_grid_item_icon(item, texture, rect)
     item.hu37_icon_fallback = item.name_localized
+    -- U37 can report a valid DDS entry and nonzero dimensions yet render the
+    -- whole atlas transparent. Bypass the native texture slot entirely.
+    if HenchmenU37.has_crew_art and HenchmenU37.has_crew_art(item.name) then
+        item.hu37_crew_icon = item.name
+        item.bitmap_texture = nil
+        item.hu37_texture_rect = nil
+        return
+    end
     if _hu37_icon_available(texture) then
         item.bitmap_texture = texture
         item.hu37_texture_rect = rect
@@ -802,10 +810,14 @@ function CrewManagementGui:_add_bitmap_panel(panel, config, w, h)
 	local is_bitmap = false
 	local fallback = type(config) == "table" and config.hu37_fallback_text or config
 
-	if type(config) == "table" then
+	if type(config) == "table" and config.hu37_crew_icon and HenchmenU37.create_crew_art then
+		item = HenchmenU37.create_crew_art(rtn, config.hu37_crew_icon, math.min(w or self._item_w, h or self._image_max_h or self._item_h) * 0.85)
+		if item then is_bitmap = "art" end
+	end
+	if not item and type(config) == "table" then
 		local bitmap_config = {}
 		for key, value in pairs(config) do
-			if key ~= "hu37_fallback_text" then bitmap_config[key] = value end
+			if key ~= "hu37_fallback_text" and key ~= "hu37_crew_icon" then bitmap_config[key] = value end
 		end
 		if config.hu37_fallback_text == nil then
 			item = rtn:bitmap(bitmap_config)
@@ -930,9 +942,12 @@ function CrewManagementGui:create_ability_button(panel, index)
 		text = managers.localization:to_upper_text("menu_loadout_empty")
 	end
 
-	return CrewManagementGuiLoadoutItem:new(self, panel, texture and {
+	local art_id = data and loadout.ability or "empty"
+	local has_art = HenchmenU37.has_crew_art and HenchmenU37.has_crew_art(art_id)
+	return CrewManagementGuiLoadoutItem:new(self, panel, (texture or has_art) and {
 		texture = texture,
 		texture_rect = texture_rect,
+		hu37_crew_icon = has_art and art_id or nil,
 		hu37_fallback_text = text
 	} or text, text, cat_text, callback(self, self, "open_ability_menu", index), callback(self, self, "previous_ability", index), callback(self, self, "next_ability", index))
 end
@@ -951,9 +966,12 @@ function CrewManagementGui:create_skill_button(panel, index)
 		text = managers.localization:to_upper_text("menu_loadout_empty")
 	end
 
-	return CrewManagementGuiLoadoutItem:new(self, panel, texture and {
+	local art_id = data and loadout.skill or "empty"
+	local has_art = HenchmenU37.has_crew_art and HenchmenU37.has_crew_art(art_id)
+	return CrewManagementGuiLoadoutItem:new(self, panel, (texture or has_art) and {
 		texture = texture,
 		texture_rect = texture_rect,
+		hu37_crew_icon = has_art and art_id or nil,
 		hu37_fallback_text = text
 	} or text, text, cat_text, callback(self, self, "open_skill_menu", {
 		"skill",
@@ -1137,7 +1155,11 @@ function CrewManagementGuiLoadoutItem:init(parent, panel, texture, select_text, 
 		table.insert(self.legends, 1, "switch")
 	end
 
-	if is_bitmap then
+	if is_bitmap == "art" then
+		-- Native panel children do not resize with the parent panel; keep
+		-- the art stable while the selection frame and label update normally.
+		self._hu37_static_art = true
+	elseif is_bitmap then
 		self._anim_full_size = {
 			self._item:size()
 		}
@@ -1181,7 +1203,9 @@ function CrewManagementGuiLoadoutItem:init(parent, panel, texture, select_text, 
 end
 
 function CrewManagementGuiLoadoutItem:_selected_changed(state, instant)
-	self._item:animate(state and self._select_anim or self._unselect_anim, self._anim_full_size, instant)
+	if not self._hu37_static_art then
+		self._item:animate(state and self._select_anim or self._unselect_anim, self._anim_full_size, instant)
+	end
 	self._category_text:set_visible(not state)
 	self._item_text:set_visible(state)
 	self._select_panel:set_visible(state)

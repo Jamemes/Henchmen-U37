@@ -1011,6 +1011,45 @@ if BlackMarketGui and _hu37_has_method(BlackMarketGui, "show_btns") and not Blac
     end
 end
 
+-- The native slot constructor normally assumes every icon is a texture.
+-- For these two crew grids only, draw the original DDS alpha-mask art directly
+-- in the native slot panel after its normal setup. No affecting player items.
+if BlackMarketGuiSlotItem and _hu37_has_method(BlackMarketGuiSlotItem, "init") and not BlackMarketGuiSlotItem._hu37_crew_art_patched then
+    BlackMarketGuiSlotItem._hu37_crew_art_patched = true
+    local original_init = BlackMarketGuiSlotItem.init
+    function BlackMarketGuiSlotItem:init(main_panel, data, x, y, w, h, ...)
+        local art_id = data and data.hu37_crew_icon
+        if art_id then
+            -- No bitmap or streaming spinner: this icon is native geometry.
+            data.bitmap_texture = nil
+            data.hu37_texture_rect = nil
+        end
+        original_init(self, main_panel, data, x, y, w, h, ...)
+        if not art_id or not alive(self._panel) then return end
+        local draw = HenchmenU37.create_crew_art
+        if draw then
+            self._hu37_crew_art = draw(self._panel, art_id, math.min(self._panel:w(), self._panel:h()) * 0.8, 1)
+        end
+        if not self._hu37_crew_art then
+            -- Always display readable names even if GUI setup is exceptional.
+            local label = data.hu37_icon_fallback or data.name_localized or ""
+            data.mid_text = {
+                noselected_text = label, selected_text = label,
+                noselected_color = tweak_data.screen_colors.button_stage_3,
+                selected_color = tweak_data.screen_colors.button_stage_2
+            }
+            local t = self._panel:text({
+                name = "text", text = label, align = "center", vertical = "center",
+                font = tweak_data.menu.pd2_medium_font, font_size = tweak_data.menu.pd2_medium_font_size,
+                color = data.mid_text.noselected_color, layer = 2, wrap = true, word_wrap = true
+            })
+            t:grow(-10, -10)
+            t:move(5, 5)
+            self._text_in_mid = true
+        end
+    end
+end
+
 if BlackMarketGuiSlotItem and _hu37_has_method(BlackMarketGuiSlotItem, "texture_loaded_clbk") and not BlackMarketGuiSlotItem._hu37_texture_rect_patched then
     BlackMarketGuiSlotItem._hu37_texture_rect_patched = true
     local _hu37_old_texture_loaded_clbk = BlackMarketGuiSlotItem.texture_loaded_clbk

@@ -90,17 +90,26 @@ local function _register_atlas(icons, definitions, definitions_by_cell, prefix, 
 end
 
 function HenchmenU37.ensure_crew_icons(mod_path)
+    -- The actual crew skill/ability artwork is rendered without any texture
+    -- dependency; load the generated alpha-mask geometry before GUI creation.
+    if not HenchmenU37.has_crew_art and type(mod_path) == "string" then
+        pcall(dofile, mod_path .. "hooks/crew_icon_art.lua")
+    end
     local td = tweak_data
     if not td or not td.hud_icons or not td.upgrades then return false end
     local icons = td.hud_icons
 
-    local has_skills = _register_texture(mod_path, assets.skills)
-    if has_skills then
+    local has_art = HenchmenU37.has_crew_art and HenchmenU37.has_crew_art("crew_healthy")
+        and HenchmenU37.has_crew_art("crew_inspire")
+    -- On the verified native GUI path these atlases are not loaded at all.
+    -- Retain the prior bitmap implementation only if the helper is absent.
+    local has_skills = has_art or _register_texture(mod_path, assets.skills)
+    if has_skills and not has_art then
         _register_atlas(icons, td.upgrades.crew_skill_definitions, skill_ids, "skill", assets.skills.path)
     end
 
-    local has_abilities = _register_texture(mod_path, assets.abilities)
-    if has_abilities then
+    local has_abilities = has_art or _register_texture(mod_path, assets.abilities)
+    if has_abilities and not has_art then
         _register_atlas(icons, td.upgrades.crew_ability_definitions, ability_ids, "ability", assets.abilities.path)
     end
 
@@ -112,6 +121,6 @@ function HenchmenU37.ensure_crew_icons(mod_path)
     if _register_texture(mod_path, assets.menu) then
         HenchmenU37.crew_menu_icon = assets.menu.path
     end
-    HenchmenU37.crew_empty_icon = _register_texture(mod_path, assets.empty) and assets.empty.path or nil
+    HenchmenU37.crew_empty_icon = not has_art and _register_texture(mod_path, assets.empty) and assets.empty.path or nil
     return has_skills and has_abilities
 end
