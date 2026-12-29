@@ -1,48 +1,56 @@
-# Henchmen-U37
+# Henchmen U37
 
-**Current build:** 0.10.14-alpha  
-**Target:** PAYDAY 2 Update 37.1 + SuperBLT.
+An independent PAYDAY 2 mod project targeting **Update 37.1**.
 
-## One-time source import
+## Installation
 
-The 0.10.14-alpha build archive is supplied separately as `Henchmen-U37-0.10.14-alpha.zip`. The GitHub connection available for this project can create Git commits and text files, but does not expose binary Release-asset upload. Therefore, the full source snapshot must be imported once from the ZIP on a PC with Git for Windows.
+[Download the 0.10.15-alpha build](https://github.com/Jamemes/Henchmen-U37/raw/refs/heads/main/dist/Henchmen-U37-0.10.15-alpha.zip). Extract the archive into the PAYDAY 2 `mods` directory with SuperBLT installed. Check that `mods/Henchmen-U37/mod.txt` is directly inside the mod folder. Keep only one active copy. Restart the game and open **HENCHMEN** on the main menu.
 
-1. Download `Henchmen-U37-0.10.14-alpha.zip` from the build link supplied in this conversation.
-2. Open your PAYDAY 2 installation folder, then `mods`.
-3. Clone this repository as the mod folder (skip this step if you already cloned it):
+For a Git installation, clone this repository directly into `mods/Henchmen-U37` and use `git pull --ff-only` to update. The repository root contains the complete mod.
 
-   ```powershell
-   git clone https://github.com/Jamemes/Henchmen-U37.git Henchmen-U37
-   ```
+## Source baselines
 
-4. Put the ZIP somewhere convenient, open `mods\\Henchmen-U37`, and run:
+- Target game source: `steam-test1/Payday-2-Pre-Update-153`, commit `4673cae37a2e99a5e69f136acd09939ec95eb286` (`37.1`, 2024-01-05).
+- Original port baseline: `steam-test1/Payday-2-LuaJIT-Complete`, commit `e3a8b6168a8dca75ebe741cd77babd1080904032` (`248.2`, 2026-09-25).
+- Crew selection, weapon category and upgrade value checks against Update 250.1 used [this revision](https://github.com/steam-test1/Payday-2-LuaJIT-Complete/commit/f5715bdb25303d18d08fe1d1a5e0f0d8b959fde6).
 
-   ```powershell
-   .\\IMPORT_BUILD_TO_MAIN.bat "C:\\path\\to\\Henchmen-U37-0.10.14-alpha.zip"
-   ```
+## Current alpha scope (0.10.15-alpha)
 
-The script checks the archive layout, extracts the full mod source, commits it, and pushes it to `main`. It asks before copying over files with matching names.
+- Adds a **HENCHMEN** entry to the start menu and ports the original modern PAYDAY 2 `CrewManagementGui` screen when the target build does not provide it natively.
+- Reuses Update 37.1's existing `MenuComponentManager`, `BlackMarketGui`, wallet component, inventory slot rendering and menu input. The compatibility layer checks for each class/method before adding only the missing pieces; an existing native implementation takes precedence.
+- Recreates the original composition: three full-size 3D crew previews, three loadout columns with the original mask / weapon / ability / skill / outfit slots, and the character-priority strip along the bottom.
+- Opens the native visual inventory grid for crafted weapons and masks, and reuses the same grid for crew skills, abilities, characters and armor model variants.
+- Keeps three independently saved profiles. Each profile stores its selected character, crafted mask blueprint, armor model, primary/secondary weapon factory IDs, blueprint snapshots, texture switches, crew skill and crew ability.
+- Adapts the original outfit slot to Update 37.1's seven armor geometry sequences (`var_model_01`–`var_model_07`). Modern player-style, suit-variation and gloves customization is not exposed on this older game build.
+- Applies the selected crafted mask to AI character data before native TeamAI mask preload. The client refreshes an already-preloaded mask when the versioned profile packet arrives.
+- Keeps profile indices stable when a character is cleared or reassigned.
+- Adds independent Crew Skill and Crew Ability selectors. The passive skills are applied through the player stat pipeline and released when the bot is removed or its profile changes. Backported active abilities are Inspire, Scavenger, Quick, Armor-Piercing Ammunition, Cable Guy, Counter-Strike and Counter-Tase. Flashbang remains unavailable because Update 37.1 lacks the modern concussion projectile pipeline.
+- Raises Update 37.1's native Team AI limit from two to three.
+- Stores a snapshot of each selected weapon's factory blueprint, so changing the source inventory slot later does not silently change the bot's saved build.
+- Adds per-profile primary and secondary attachment editors. Options are taken from the selected weapon's NPC factory and filtered to standard, owned, already-crafted or DLC-accessible parts. The editor validates compatibility and forbidden dependencies and never edits the player's original Crafted gun.
+- Carries per-part texture-switch selections in the versioned HU37 v5 network payload and applies them to the preview and spawned AI weapon. Older v3/v4 payloads remain readable.
+- Backports factory/blueprint weapon creation to Update 37.1 TeamAIInventory. Bots use the appropriate NPC weapon unit while its weapon base calculates player weapon stats against the original weapon tweak-data ID and saved blueprint.
+- Routes crafted weapon fire rate, spread, damage falloff, shotgun pellet count and supported near/far damage through the source weapon calculations. Untouched NPC weapons keep the original game path.
+- Synchronizes the selected character profile and weapon blueprint to clients using the existing AI `set_unit` RPC outfit-string field and a versioned `HU37` payload.
 
-## Later updates
+## Current limitations
 
-After the one-time source import has been pushed, updates are simple:
+- This is a port of the original Crew Management component, not a line-by-line port of every modern dependency. Update 37.1's native classes are reused wherever available; absent APIs are supplied through guarded compatibility methods.
+- The outfit slot is implemented directly against Update 37.1 armor model variants; the ported GUI no longer calls modern player-style, suit-variation or glove APIs. It is not equivalent to modern player-style, suit-variation or glove customization.
+- Weapon selection is limited to the same supported AI categories as the contemporary vanilla crew system (assault rifles, LMGs, shotguns, SMGs and sniper rifles). A weapon must have a matching NPC factory counterpart to be selectable.
+- Functional active abilities in this build are Inspire, Scavenger, Quick, Armor-Piercing Ammunition, Cable Guy, Counter-Strike and Counter-Tase. Flashbang is unavailable on Update 37.1.
+- Inspire's auto-revive, Quick's interaction multiplier, Scavenger's pickup bonus, Cable Guy's supply grant, Counter-Strike's Cloaker response and Counter-Tase recovery are not validated in a live heist. Static/mock checks do not establish in-game behavior or multiplayer correctness.
+- The editor changes weapon parts/attachments and preserves inherited per-part texture switches, but it does not yet provide a dedicated menu for editing a weapon's base skin/cosmetics from scratch. Mask color, pattern and material IDs are preserved from the crafted mask blueprint.
+- The vanilla Team AI ammunition policy (`expend_ammo = false`) is retained for crafted weapons. The custom AI fire path does not spend local-player ammunition or temporary upgrades. AI weapon recoil is not reproduced as a separate aim-recovery model.
+- The mod has not been launched inside PAYDAY 2 37.1. The ported screen, inventory callback bridge, controller navigation, 3D preview assets/animations, weapon firing, three-bot spawning, save persistence and multiplayer synchronization still require in-game testing.
 
-```powershell
-cd "PAYDAY 2\\mods\\Henchmen-U37"
-git pull --ff-only origin main
-```
+## 0.10.15-alpha
 
-Or run `UPDATE_MOD.bat` from the mod folder. No further ZIP handoff is needed once the initial import is complete.
+- Capture the Henchmen directory when BLT registers the hook. Install adapters after the managers load and keep them across menu refreshes.
+- Bind all six inventory tabs to the U37 BlackMarketGui instance during construction. Limit actions to the crew profile and keep crafted player equipment intact.
+- Support U37 weapon categories, preserve the order of skills and abilities, and skip missing definitions without leaving gaps in the grid.
+- Use U37 HUD icons, localized English and Russian bonus descriptions, and separate assignment and removal buttons.
+- Refresh the crew menu after wheel input. Move a selected bonus between profiles as in Update 250.1.
+- Resolve Inspire from the revive objective and grant a grenade on the 35th eligible kill for Generous.
 
-## Repository status
-
-This Git repository currently contains its bootstrap scripts and documentation. **The full playable mod source is not yet in remote `main`**; it will appear there only after `IMPORT_BUILD_TO_MAIN.bat` successfully pushes the 0.10.14-alpha ZIP contents. No GitHub Release asset is attached.
-
-## 0.10.14-alpha validation
-
-- 38 Lua files parsed; zero syntax errors.
-- 15 regression scenarios passed (14 standalone test files plus an additional live-manager API guard).
-- ZIP integrity check passed (45 entries; no CRC errors).
-- SHA-256: `9b569b727bb2b48e634380e3789f26b9c200c257302acc9ace5bcae84ff55a01`.
-
-These are static and mocked checks. PAYDAY 2 itself was not launched here. GUI rendering, live inventory callbacks, 3D previews, in-heist behavior, AI weapon behavior and multiplayer synchronization still require in-game testing. This is an alpha build.
+See [TESTING.md](TESTING.md) for checks and outstanding game tests. Use an offline session for initial testing.
