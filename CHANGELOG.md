@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.19-alpha
+
+- Restore full 128×128 source alpha masks for all 17 Crew Skill, Crew Ability and Empty icons instead of upscaling 48×48 images. Preserve the original artwork and increase alpha precision from 8 to 32 intensity values.
+- Filter masks to the real screen-pixel scale, align neighboring geometry edges, and cache a bounded number of icon sizes. Preserve the texture-independent rendering path so injected DDS files cannot make the menu invisible again.
+- Verify all icon masks against the original DDS, exact-size and downsampled alpha accuracy, non-overlapping geometry, cache reuse, both crew UI entry points and unchanged ordinary inventory. 26 standalone Lua tests pass. Actual game rendering remains to be tested.
+
 ## 0.10.18-alpha
 
 - Bypass the injected texture path that still rendered crew skill and ability grids fully transparent in the reported U37 screenshot. Render the actual original DDS white-alpha artwork (including Empty) through native GUI rectangles, with no texture-cache or atlas sampling dependency.

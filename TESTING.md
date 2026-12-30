@@ -1,3 +1,11 @@
+# Validation for 0.10.19-alpha
+
+- The supplied screenshot matched the previous 48×48 masks enlarged to display size. The new source masks retain 278,528 original 8-bit alpha values byte-for-byte from the supplied DDS cells (17 × 128 × 128).
+- The native GUI renderer uses U37.1's actual safe-workspace screen pixel scale, coverage filtering on smaller icons, and 32 alpha intensities. Rectangle boundaries snap to a common pixel grid. Meshes are cached per icon, up to three resolutions.
+- `tests/crew_art_resolution.lua` reconstructs the actual GUI rectangle output for every original icon, comparing each source-resolution pixel with its DDS alpha (maximum error 255/62); also checks exact half-size area filtering, fractional scale, high-resolution alignment, cache repeatability, and no overlaps. Worst observed rectangle count at 128×128 is 3,398; no texture registered for crew skills/abilities/Empty.
+- Native crew grid and profile row regression remains covered by `tests/crew_art_native.lua`; 26 standalone test harnesses pass. The offline comparison (128px) reduced mean absolute alpha error versus source from 9.59 to 0.48 across 16 skill/ability icons.
+- Live test: open both crew selectors and confirm clear icons at current resolution, change selections and return to Crew Management, verify Empty, Back/ESC, and menu responsiveness. No actual Diesel renderer was available during the mock tests.
+
 # Validation for 0.10.18-alpha
 
 The 0.10.17 in-game screenshot showed the native skill grid and equipped border without visible images. The crew grid now bypasses DDS registration/rendering entirely. The original white-alpha art is deterministically resampled to 48×48 and encoded in merged, nonoverlapping native rectangle runs by tools/build_crew_icon_art.py. Reconstruction is checked against every quantized input pixel.

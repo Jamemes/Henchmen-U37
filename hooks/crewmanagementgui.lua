@@ -806,6 +806,10 @@ function CrewManagementGui:_add_bitmap_panel(panel, config, w, h)
 		w = self._item_w,
 		h = self._item_h
 	})
+	-- Position the row before rasterizing art so its screen-pixel alignment
+	-- is calculated at the final loadout-row origin.
+	rtn:set_center_x(self._item_w / 2)
+	rtn:set_y(panel:h())
 	local item
 	local is_bitmap = false
 	local fallback = type(config) == "table" and config.hu37_fallback_text or config
@@ -836,7 +840,7 @@ function CrewManagementGui:_add_bitmap_panel(panel, config, w, h)
 	end
 
 	if is_bitmap then
-		item:set_center(rtn:center())
+		if is_bitmap ~= "art" then item:set_center(rtn:center()) end
 	else
 		item = rtn:text({
 			text = type(fallback) == "string" and fallback or managers.localization:text("menu_crew_none"),
@@ -852,8 +856,6 @@ function CrewManagementGui:_add_bitmap_panel(panel, config, w, h)
 		item:set_center(rtn:center())
 	end
 
-	rtn:set_center_x(self._item_w / 2)
-	rtn:set_y(panel:h())
 	panel:set_h(rtn:bottom())
 
 	return rtn, item, is_bitmap

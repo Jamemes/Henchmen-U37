@@ -93,7 +93,13 @@ function HenchmenU37.ensure_crew_icons(mod_path)
     -- The actual crew skill/ability artwork is rendered without any texture
     -- dependency; load the generated alpha-mask geometry before GUI creation.
     if not HenchmenU37.has_crew_art and type(mod_path) == "string" then
-        pcall(dofile, mod_path .. "hooks/crew_icon_art.lua")
+        local ready, masks = pcall(dofile, mod_path .. "hooks/crew_icon_masks.lua")
+        if ready and type(masks) == "table" then
+            local loaded, install = pcall(dofile, mod_path .. "hooks/crew_icon_art.lua")
+            if loaded and type(install) == "function" then
+                pcall(install, masks)
+            end
+        end
     end
     local td = tweak_data
     if not td or not td.hud_icons or not td.upgrades then return false end

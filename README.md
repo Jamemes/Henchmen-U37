@@ -4,7 +4,7 @@ An independent PAYDAY 2 mod project targeting **Update 37.1**.
 
 ## Installation
 
-[Download the 0.10.18-alpha build](https://github.com/Jamemes/Henchmen-U37/raw/refs/heads/main/dist/Henchmen-U37-0.10.18-alpha.zip). Extract the archive into the PAYDAY 2 `mods` directory with SuperBLT installed. Check that `mods/Henchmen-U37/mod.txt` is directly inside the mod folder. Keep only one active copy. Restart the game and open **CREW MANAGEMENT** directly below **SKILLS** on the main menu.
+[Download the 0.10.19-alpha build](https://github.com/Jamemes/Henchmen-U37/raw/refs/heads/main/dist/Henchmen-U37-0.10.19-alpha.zip). Extract the archive into the PAYDAY 2 `mods` directory with SuperBLT installed. Check that `mods/Henchmen-U37/mod.txt` is directly inside the mod folder. Keep only one active copy. Restart the game and open **CREW MANAGEMENT** directly below **SKILLS** on the main menu.
 
 For a Git installation, clone this repository directly into `mods/Henchmen-U37` and use `git pull --ff-only` to update. The repository root contains the complete mod.
 
@@ -14,7 +14,7 @@ For a Git installation, clone this repository directly into `mods/Henchmen-U37` 
 - Original port baseline: `steam-test1/Payday-2-LuaJIT-Complete`, commit `e3a8b6168a8dca75ebe741cd77babd1080904032` (`248.2`, 2026-09-25).
 - Crew selection, weapon category and upgrade value checks against Update 250.1 used [this revision](https://github.com/steam-test1/Payday-2-LuaJIT-Complete/commit/f5715bdb25303d18d08fe1d1a5e0f0d8b959fde6).
 
-## Current alpha scope (0.10.18-alpha)
+## Current alpha scope (0.10.19-alpha)
 
 - Adds a **CREW MANAGEMENT** entry immediately after **SKILLS** in the start menu and ports the original modern PAYDAY 2 `CrewManagementGui` screen when the target build does not provide it natively.
 - Reuses Update 37.1's existing `MenuComponentManager`, `BlackMarketGui`, wallet component, inventory slot rendering and menu input. The compatibility layer checks for each class/method before adding only the missing pieces; an existing native implementation takes precedence.
@@ -74,3 +74,8 @@ See [TESTING.md](TESTING.md) for checks and outstanding game tests. Use an offli
 - Original crew skill/ability and Empty artwork is drawn directly with native GUI rectangles from the white alpha masks of the supplied DDS files. The mod no longer depends on Diesel rendering the injected skill/ability atlases: the screenshot-reported fully transparent grids are bypassed, not merely retried.
 - The deterministic source-derived 48×48 masks preserve the original artwork's silhouettes and seven alpha steps. The normal grid selection, equipped labels and player inventory remain native; only the crew art is changed. The originals remain packaged, and the generation script is in the repository.
 - 25 standalone Lua tests pass; live U37.1 visual confirmation is still required.
+
+## 0.10.19-alpha
+
+- Fix pixelated crew skill, ability and Empty icons caused by the previous fixed 48×48 rectangle masks. All 17 original 128×128 DDS alpha masks are now shipped without resampling or lost alpha data. The renderer area-filters to the actual on-screen size, uses 32 alpha intensities, shares pixel-aligned rectangle edges, and retains a bounded geometry cache. No custom texture loading is required.
+- Native crew grid selection/equipped labels, crew-row sizing and ordinary inventory rendering are preserved. All 26 standalone Lua tests pass; a live U37.1 screenshot is still required.

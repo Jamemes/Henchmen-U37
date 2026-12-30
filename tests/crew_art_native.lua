@@ -58,7 +58,7 @@ for _,id in ipairs(ids) do
     assert(HenchmenU37.has_crew_art(id))
     local p=panel(130,90)
     local icon=assert(HenchmenU37.create_crew_art(p,id,64,1))
-    assert(icon.cx==65 and icon.cy==45 and #icon.rects>0 and #icon.rects<500)
+    assert(icon.cx==65 and icon.cy==45 and #icon.rects>0 and #icon.rects<1800)
     local sig={}
     for _,r in ipairs(icon.rects) do
         sig[#sig+1]=table.concat({r.x,r.y,r.w,r.h,r.alpha},":")
@@ -67,7 +67,7 @@ for _,id in ipairs(ids) do
     assert(not signatures[sig], "duplicate crew artwork")
     signatures[sig]=true
 end
-assert(calls<5000 and not HenchmenU37.has_crew_art("missing"))
+assert(calls<25000 and not HenchmenU37.has_crew_art("missing"))
 local gui=read("hooks/crewmanagementgui.lua")
 local compat=read("hooks/crewmanagementgui_compat.lua")
 CrewManagementGui={}
