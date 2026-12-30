@@ -36,7 +36,7 @@ assert(CrewManagementGui._hu37_ported == nil, "native class must not receive the
 -- Method-level fallbacks must preserve existing implementations.
 local native_mask_icon = function() return "native-mask" end
 local native_visible = function() return "native-visible" end
-_G.CrewManagementGui = {}
+_G.CrewManagementGui = nil
 _G.BlackMarketManager = {get_mask_icon = native_mask_icon}
 _G.MenuSceneManager = {set_henchmen_visible = native_visible}
 _G.BlackMarketGui = {
@@ -50,7 +50,18 @@ _G.Idstring = function(value) return value end
 _G.Hooks = {PostHook = function() end}
 _G.HenchmenU37 = {}
 
+-- The real port defines its inventory callbacks once, before the native
+-- manager adapter is applied. Installing the compatibility layer must not
+-- redefine those methods or depend on being loaded twice.
+dofile("hooks/crewmanagementgui.lua")
+local canonical = {}
+for name, method in pairs(CrewManagementGui) do
+    if type(method) == "function" then canonical[name] = method end
+end
 dofile("hooks/crewmanagementgui_compat.lua")
+for name, method in pairs(canonical) do
+    assert(CrewManagementGui[name] == method, "compat replaced canonical " .. name)
+end
 assert(BlackMarketManager.get_mask_icon == native_mask_icon, "existing BlackMarketManager method was overwritten")
 assert(type(HenchmenU37.get_mask_icon_path) == "function", "direct GUI mask-icon fallback was not exported")
 assert(type(HenchmenU37.call_crew_blackmarket_api) == "function", "safe live/class manager dispatcher was not installed")
@@ -67,14 +78,13 @@ local call_ok, allowed = HenchmenU37.call_crew_blackmarket_api("is_weapon_catego
 assert(call_ok and allowed == true, "safe manager dispatcher did not fall back to the compatibility class method")
 _G.managers = nil
 assert(type(MenuSceneManager.set_henchmen_loadout) == "function", "missing scene method was not added")
-assert(type(CrewManagementGui.open_custom_menu) == "function", "compatibility inventory menu was not installed")
+assert(type(CrewManagementGui.open_custom_menu) == "function", "canonical inventory menu was not installed")
 
 -- Update 37.1 invokes this callback without passing a GUI argument. It must
 -- populate safely rather than indexing nil (the old modern implementation did).
 _G.managers = {blackmarket = {preferred_henchmen = function() return {} end}, menu_component = {}}
 assert(pcall(function() CrewManagementGui:populate_characters(1, {}, nil) end), "populate_characters must accept a nil GUI parameter")
--- These adapters shadow modern-only code paths that would otherwise call
--- BlackMarketManager APIs absent from Update 37.1.
+-- Canonical U37 methods keep modern-only callback names as safe aliases.
 for _, method in ipairs({
     "create_suit_button", "open_suit_menu", "previous_suit", "next_suit",
     "populate_suits", "populate_suit_variations", "populate_gloves",

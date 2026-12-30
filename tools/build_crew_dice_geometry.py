@@ -35,6 +35,11 @@ for x, y, w, h, a in rects:
             assert not reconstructed[k]
             reconstructed[k] = a
 assert reconstructed == pixels
+# A test-only fixture keeps exact source-pixel verification independent
+# from the runtime mask atlas and is not packaged with the mod.
+fixture = root / "tests/fixtures/dice_alpha.hex"
+fixture.parent.mkdir(parents=True, exist_ok=True)
+fixture.write_text("\n".join(pixels[i:i+64].hex() for i in range(0, len(pixels), 64)) + "\n", encoding="utf-8")
 
 lines = ["-- BEGIN GENERATED ORIGINAL DICE GEOMETRY",
          "-- Original user-supplied dice_icon.dds, exact 8-bit source alpha.",

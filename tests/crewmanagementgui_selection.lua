@@ -4,7 +4,7 @@ _G.class = _G.class or function() return {} end
 _G.tweak_data = _G.tweak_data or {menu = {}}
 _G.WalletGuiObject = _G.WalletGuiObject or {}
 _G.MenuCallbackHandler = _G.MenuCallbackHandler or {}
-_G.CrewManagementGui = {}
+_G.CrewManagementGui = nil
 _G.BlackMarketManager = {}
 _G.MenuSceneManager = {}
 _G.BlackMarketGui = {
@@ -24,6 +24,7 @@ _G.managers = {
 _G.unpack = _G.unpack or table.unpack
 _G.Application = {error = function() end}
 
+dofile("hooks/crewmanagementgui.lua")
 dofile("hooks/crewmanagementgui_compat.lua")
 
 local calls = {}

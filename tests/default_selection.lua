@@ -4,7 +4,10 @@ local root = paths:match("^(.*[/\\])tests[/\\]") or "./"
 unpack = unpack or table.unpack
 Hooks = {PostHook=function() end}
 BlackMarketManager = {_get_concealment=function() end}
-CrewManagementGui = {}
+CrewManagementGui = nil
+class = function() return {} end
+WalletGuiObject = {}
+MenuCallbackHandler = {}
 MenuSceneManager = {}
 BlackMarketGui = {identifiers={weapon="weapon",mask="mask"}}
 CriminalsManager = {convert_old_to_new_character_workname=function(name)
@@ -28,7 +31,7 @@ string.split=function(s,sep,preserve)
     return out
 end
 tweak_data={
-    weapon={factory={wpn_fps_ass_akm={},rifle_npc={uses_parts={"barrel"}}},akm={name_id="bm_w_akm",category="assault_rifle"},rifle={category="assault_rifle"}},
+    menu={},weapon={factory={wpn_fps_ass_akm={},rifle_npc={uses_parts={"barrel"}}},akm={name_id="bm_w_akm",category="assault_rifle"},rifle={category="assault_rifle"}},
     blackmarket={characters={},armors={},masks={
         character_locked={name_id="bm_msk_character_locked",dallas="stock_dallas",wolf="stock_wolf"},
         dallas={unit="stock_dallas"},wolf={unit="stock_wolf"},custom={unit="custom_path"}
@@ -50,6 +53,7 @@ managers={
         blueprint_to_string=function() return "1 " end,unpack_blueprint_from_string=function() return {"barrel"} end}
 }
 dofile(root.."hooks/blackmarketmanager.lua")
+dofile(root.."hooks/crewmanagementgui.lua")
 dofile(root.."hooks/crewmanagementgui_compat.lua")
 local crew=setmetatable({_hu37_get_henchmen_character=function() return "russian" end,reload=function()end}, {__index=CrewManagementGui})
 local inventory={

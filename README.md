@@ -1,12 +1,16 @@
-# Henchmen U37
+# Henchmen
 
-An independent PAYDAY 2 mod project targeting **Update 37.1**.
+Bring the modern Crew Management experience to classic PAYDAY 2 (Update 37.1). Customize up to three AI teammates, including their preferred heisters, masks, weapons, armor, skills and abilities, from the Crew Management menu.
+
+See [the mod description](DESCRIPTION.md) for a player-friendly overview.
 
 ## Installation
 
-[Download the 0.10.22-alpha build](https://github.com/Jamemes/Henchmen-U37/raw/refs/heads/main/dist/Henchmen-U37-0.10.22-alpha.zip). Extract the archive into the PAYDAY 2 `mods` directory with SuperBLT installed. Check that `mods/Henchmen-U37/mod.txt` is directly inside the mod folder. Keep only one active copy. Restart the game and open **CREW MANAGEMENT** directly below **SKILLS** on the main menu.
+[Download the 0.10.23-alpha build](https://github.com/Jamemes/Henchmen-U37/raw/refs/heads/main/dist/Henchmen-0.10.23-alpha.zip). Extract the archive into the PAYDAY 2 `mods` directory with a compatible SuperBLT installed. Check that `mods/Henchmen/mod.txt` is directly inside the mod folder. Restart the game and open **CREW MANAGEMENT** below **SKILLS**.
 
-For a Git installation, clone this repository directly into `mods/Henchmen-U37` and use `git pull --ff-only` to update. The repository root contains the complete mod.
+**Existing installations:** If you installed the mod under its previous name, remove the old mod folder before extracting the new `Henchmen` folder. Keep only one active copy. The crew profile save fields and network format are unchanged.
+
+**Automatic updates:** Starting with version 0.10.23-alpha, SuperBLT can check for releases automatically. Install this version manually once if upgrading from an earlier build. For a Git checkout, continue using `git pull --ff-only` instead of the ZIP updater.
 
 ## Source baselines
 
@@ -14,7 +18,7 @@ For a Git installation, clone this repository directly into `mods/Henchmen-U37` 
 - Original port baseline: `steam-test1/Payday-2-LuaJIT-Complete`, commit `e3a8b6168a8dca75ebe741cd77babd1080904032` (`248.2`, 2026-09-25).
 - Crew selection, weapon category and upgrade value checks against Update 250.1 used [this revision](https://github.com/steam-test1/Payday-2-LuaJIT-Complete/commit/f5715bdb25303d18d08fe1d1a5e0f0d8b959fde6).
 
-## Current alpha scope (0.10.22-alpha)
+## Current alpha scope (0.10.23-alpha)
 
 - Adds a **CREW MANAGEMENT** entry immediately after **SKILLS** in the start menu and ports the original modern PAYDAY 2 `CrewManagementGui` screen when the target build does not provide it natively.
 - Reuses Update 37.1's existing `MenuComponentManager`, `BlackMarketGui`, wallet component, inventory slot rendering and menu input. The compatibility layer checks for each class/method before adding only the missing pieces; an existing native implementation takes precedence.
@@ -93,3 +97,9 @@ See [TESTING.md](TESTING.md) for checks and outstanding game tests. Use an offli
 ## 0.10.22-alpha
 
 - Fix Wolf spawning unarmed: his native MP5 occupies NPC selection 1 even though it is his primary. An empty secondary no longer removes the primary. Logical custom weapon categories are mapped to the correct per-instance selection without changing global weapon stats. The host and client preserve existing valid weapons, recover a stock weapon when a custom factory fails and refresh the native assault/travel weapon range.
+
+## 0.10.23-alpha
+
+- Consolidated the duplicated crew GUI page, picker and selection implementations into one canonical class. Kept the guarded native manager adapters, legacy fallback menu, original dice artwork and existing profile/network format.
+- Renamed the mod and install archive to Henchmen and added SuperBLT automatic update metadata.
+- See [CODE_AUDIT.md](CODE_AUDIT.md) for the cleanup findings and checks.

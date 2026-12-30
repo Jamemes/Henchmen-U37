@@ -10,8 +10,8 @@ function RaycastWeaponBase:add_ammo(...)
         return false
     end
 
-    local multiplier_min = 1
-    local multiplier_max = 1
+    local multiplier_min
+    local multiplier_max
     if self._ammo_data and self._ammo_data.ammo_pickup_min_mul then
         multiplier_min = self._ammo_data.ammo_pickup_min_mul
     else

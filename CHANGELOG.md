@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.23-alpha
+
+- Code audit: consolidate 32 duplicated crew menu implementations into the ported class; stop the delayed compatibility hook from overwriting them. Remove the unreachable modern weapon-buy helper, dead locals, and duplicate dice mask data. Preserve all guarded native and fallback manager paths.
+- Rename the public mod, ZIP and install root to Henchmen while keeping saved crew profile keys and network payload compatibility.
+- Add the SuperBLT automatic update identifier and separate metadata branch; include a player-friendly English description.
+- All 30 standalone Lua tests pass, including direct GUI loading, delayed native adapters, default equipment, armor progression, queue behavior and three-slot dice rendering. Live gameplay still requires testing.
+
 ## 0.10.22-alpha
 
 - Fix Wolf losing his native MP5 during default equipment restoration: U37.1 stores his only primary in physical NPC slot 1, and the previous empty-secondary cleanup deleted it. Preserve that weapon and move it to logical slot 2 only when a separately equipped secondary requires slot 1.

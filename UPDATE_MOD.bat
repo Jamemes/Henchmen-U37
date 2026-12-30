@@ -17,5 +17,5 @@ if errorlevel 1 (
   exit /b 1
 )
 
-echo Henchmen-U37 updated from origin/main.
+echo Henchmen updated from origin/main.
 pause

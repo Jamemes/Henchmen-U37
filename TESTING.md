@@ -1,3 +1,11 @@
+# Validation for 0.10.23-alpha
+
+- See CODE_AUDIT.md for quantified cleanup and retained compatibility paths. All 30 standalone Lua tests pass.
+- GUI regressions load the actual canonical class before the delayed native compatibility hooks, assert method identity across adapter installation, exercise tabs and selection, and verify default and locked equipment.
+- The identical 64×64 dice source is verified using a test-only DDS-derived fixture. The redundant 128×128 dice entry is absent from the shared runtime atlas.
+- An optional `tools/test_autoupdate_compat.lua` exercises classic SuperBLT's actual BLTUpdate and BLTDownloadManager using mocked game HTTP/files/UI; it takes their source file paths as arguments. Test covers alpha version detection, matching identifiers, server URL preference, a single Henchmen archive root, preserving the current install directory, and rejecting mismatched archive versions before installation.
+- Actual game runtime is still required for live validation.
+
 # Validation for 0.10.22-alpha
 
 - The submitted log contained repeated `weapon_range` and missing equipped-weapon errors in Team AI travel/assault; exact Update 37.1 character and weapon data shows Wolf uses his MP5 as a logical primary in native slot 1, with no default secondary. The previous test mock incorrectly represented the MP5 as slot 2.

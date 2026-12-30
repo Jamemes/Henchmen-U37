@@ -1,9 +1,15 @@
 {
-    "name": "Henchmen U37",
-    "description": "Original PAYDAY 2 Crew Management interface ported to Update 37.1 with version-checked compatibility shims, three independent AI profiles, 3D previews, crafted weapons, masks, armor variants, skills and abilities.",
+    "name": "Henchmen",
+    "description": "Customize up to three AI teammates in the Crew Management menu: characters, crafted weapons, masks, armor, crew skills and abilities. Designed for PAYDAY 2 Update 37.1.",
     "author": "Jamemes",
-    "version": "0.10.22-alpha",
+    "version": "0.10.23-alpha",
     "blt_version": 2,
+    "updates": [
+        {
+            "identifier": "henchmen",
+            "host": {"meta": "https://raw.githubusercontent.com/Jamemes/Henchmen-U37/meta/meta.json"}
+        }
+    ],
     "hooks": [
         {
             "hook_id": "lib/managers/blackmarketmanager",

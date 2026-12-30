@@ -1,7 +1,6 @@
 -- Update 37.1 lacks the later fixed_health_regen pipeline used by Crew Regen.
 -- Preserve its native percentage regeneration and add the crew skill as flat HP
 -- on the same five-second regeneration tick.
-local _hu37_old_upd_health_regen = PlayerDamage._upd_health_regen
 function PlayerDamage:_upd_health_regen(t, dt)
     if self._health_regen_update_timer then
         self._health_regen_update_timer = self._health_regen_update_timer - dt

@@ -65,7 +65,7 @@ end
 
 -- Load exact generated mask and renderer; random icon is not a native path.
 dofile("hooks/crew_icon_art.lua")(dofile("hooks/crew_icon_masks.lua"))
-assert(HenchmenU37.has_crew_art("dice"))
+assert(not HenchmenU37.has_crew_art("dice"), "dice must not be duplicated in the shared runtime masks")
 run(between(gui,"local function make_fine_text(","local function select_anim(") ..
     between(gui,"-- Check the actual Diesel database","function CrewManagementGui:create_mask_button("))
 local owner=setmetatable({_item_w=100,_item_h=84,_image_max_h=64},{__index=CrewManagementGui})
@@ -83,7 +83,7 @@ assert(kind=="art" and #dice.rects>0 and hrow:w()==64)
 -- was manually installed by a test. Reproduce the reported fallback:
 -- no modern texture, stale/absent generic icon helpers, all profiles random.
 local function verify_original_dice(row)
-    local source_hex=dofile("hooks/crew_icon_masks.lua").dice:gsub("%s","")
+    local source_hex=read("tests/fixtures/dice_alpha.hex"):gsub("%s","")
     local source=source_hex:gsub("%x%x",function(v)return string.char(tonumber(v,16))end)
     local pixels={}
     for _,r in ipairs(row.rects) do
@@ -98,7 +98,7 @@ local function verify_original_dice(row)
     end
     for y=0,63 do
         for x=0,63 do
-            assert((pixels[y*64+x+1] or 0)==source:byte((y*2)*128+x*2+1))
+            assert((pixels[y*64+x+1] or 0)==source:byte(y*64+x+1))
         end
     end
 end

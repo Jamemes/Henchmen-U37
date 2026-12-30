@@ -31,11 +31,6 @@ for file, ids in GROUPS.items():
             data[name] = alpha_mask(im.crop((x, y, x + DIM, y + DIM)))
 with Image.open(ROOT / "assets/guis/textures/pd2/add_icon.dds") as im:
     data["empty"] = alpha_mask(im)
-with Image.open(ROOT / "assets/guis/textures/pd2/dice_icon.dds") as im:
-    # The original dice is 64x64; duplicate each sample exactly 2x2 to
-    # use the same mask renderer without inventing any source details.
-    assert im.size == (64, 64)
-    data["dice"] = alpha_mask(im.resize((DIM, DIM), Image.Resampling.NEAREST))
 
 lines = [
     "-- Generated from original user-supplied DDS assets by tools/build_crew_icon_art.py.",

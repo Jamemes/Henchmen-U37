@@ -1,15 +1,6 @@
 -- Per-bot skill upgrades. Every unit acquires crew_active and its selected
 -- passive skill; replacing/despawning that bot releases the exact same set.
 
-local function _crew_skill_definition(skill_id)
-    if not skill_id or skill_id == "" then
-        return nil
-    end
-
-    local definitions = tweak_data.upgrades and tweak_data.upgrades.crew_skill_definitions
-    return definitions and definitions[skill_id]
-end
-
 local function _upgrade_list(item_id)
     if not item_id or item_id == "" then
         return nil
