@@ -1,8 +1,8 @@
 [
-    {
-        "ident": "henchmen",
-        "version": "0.10.23-alpha",
-        "patchnotes_url": "https://github.com/Jamemes/Henchmen-U37/blob/main/CHANGELOG.md",
-        "download_url": "https://raw.githubusercontent.com/Jamemes/Henchmen-U37/b024c08db8f7b0fc5b0a0a88b1b173ae1c4f4b4c/dist/Henchmen-0.10.23-alpha.zip"
-    }
+  {
+    "ident": "henchmen",
+    "version": "0.10.24-alpha",
+    "patchnotes_url": "https://github.com/Jamemes/Henchmen-U37/blob/main/CHANGELOG.md",
+    "download_url": "https://raw.githubusercontent.com/Jamemes/Henchmen-U37/18e44d44e1f1c7578da215465774962067b2ae13/dist/Henchmen-0.10.24-alpha.zip"
+  }
 ]
