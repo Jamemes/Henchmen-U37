@@ -70,8 +70,9 @@ TeamAIInventory={_unload_mask=function(self)self._mask_unit_name=nil end}
 function TeamAIInventory:_reset_mask_visibility()self:set_mask_visibility(self._mask_visibility)end
 function TeamAIInventory:equipped_selection()return self._equipped_selection end
 function TeamAIInventory:add_unit_by_name(name,equip)
- self._available_selections[2]={unit=unit(name)}
- if equip then self._equipped_selection=2 end
+ -- Wolf's native MP5 is logically primary but actually uses slot 1.
+ self._available_selections[1]={unit=unit(name)}
+ if equip then self._equipped_selection=1 end
 end
 function TeamAIInventory:remove_selection(i)self._available_selections[i]=nil end
 function TeamAIInventory:is_selection_available(i)return self._available_selections[i]~=nil end
@@ -113,9 +114,9 @@ local custom=unit("custom_gun")
 custom._base={_hu37_use_player_stats=true}
 local inv=setmetatable({_unit=owner,_available_selections={[2]={unit=custom},[1]={unit=unit("extra")}},_equipped_selection=2,_mask_visibility=true},{__index=TeamAIInventory})
 assert(inv:restore_henchman_default_weapon("primary",true))
-assert(inv._available_selections[2].unit:name()=="native_mp5")
+assert(inv._available_selections[1].unit:name()=="native_mp5" and not inv._available_selections[2])
 assert(inv:restore_henchman_default_weapon("secondary",false))
-assert(not inv._available_selections[1])
+assert(inv._available_selections[1].unit:name()=="native_mp5")
 inv:preload_mask()
 local first=requests[#requests]
 character_data.mask_obj={bank="new_mask",default="fallback"}

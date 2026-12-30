@@ -1,10 +1,9 @@
-# Henchmen U37 0.10.21-alpha
+# Henchmen U37 0.10.22-alpha
 
 - Target game version 37.1
-- 59 Lua files parsed and 29 standalone tests passed
-- Original 64×64 dice rendered directly in all three Character Priority slots; no shared icon helper required
-- 18 original DDS-derived alpha masks, armor progression, damage intervals and other prior regressions checked
-- Install ZIP with 43 files; all CRCs and individual source bytes verified
-- SHA-256 `33cd769095dc0bae1dcf28c0bdbb09d69d6b2b19137f81818f9135ad137f0976`
+- 61 Lua files parsed and 30 standalone tests passed
+- Native Wolf MP5 slot 1 preserved; custom weapon mapping, default restoration and travel/assault range recovery verified
+- Install ZIP with 44 files; all CRCs and individual source bytes verified
+- SHA-256 `bb1e8f93a9aff5219ac4b063c254c0f588ec3d34ae4e6c138d9128d51bc77a17`
 
-See [TESTING.md](TESTING.md). Live game rendering remains outstanding.
+See [TESTING.md](TESTING.md). Live gameplay and multiplayer verification remain outstanding.

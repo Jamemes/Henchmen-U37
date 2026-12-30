@@ -293,17 +293,13 @@ function HenchmenU37._apply_factory_weapon(unit, factory_id, blueprint_string, w
         blueprint = managers.weapon_factory:get_default_blueprint_by_factory_id(factory_id)
     end
 
-    local new_weapon = inventory:add_unit_by_factory_blueprint(
-        factory_id,
-        equip,
-        true,
-        blueprint,
-        texture_switches,
-        nil,
-        weapon_id,
-        selection_index
-    )
-    return alive(new_weapon)
+    local ok, new_weapon = pcall(inventory.add_unit_by_factory_blueprint, inventory,
+        factory_id, equip, true, blueprint, texture_switches, nil, weapon_id, selection_index)
+    if not ok or not alive(new_weapon) then
+        Application:error("[HenchmenU37] Crafted weapon could not be assigned; restoring stock", tostring(factory_id))
+        return false
+    end
+    return true
 end
 
 function HenchmenU37.apply_armor_variant(unit, armor_id)
@@ -372,46 +368,37 @@ function HenchmenU37.apply_loadout(unit, loadout)
     end
     base._hu37_armor_variant=loadout.armor_variant or "level_1"
 
-    local previous_selection = inventory:equipped_selection()
-    local applied_any = false
-
-    -- PAYDAY 2's TeamAI inventory uses NPC selection 2 for its primary and
-    -- selection 1 for its secondary. Player BlackMarket category names are not
-    -- the same as those internal selection indexes.
+    inventory._hu37_applied_loadout = loadout
+    local previous_selection
+    if inventory.henchman_equipped_logical_slot then
+        previous_selection = inventory:henchman_equipped_logical_slot()
+    else
+        previous_selection = inventory:equipped_selection()
+    end
+    local primary_ok, secondary_ok
+    -- Ensure a failed custom factory does not skip default recovery.
     if loadout.primary then
-        applied_any = HenchmenU37._apply_factory_weapon(
-            unit,
-            loadout.primary,
-            loadout.primary_blueprint_string,
-            loadout.primary_weapon_id,
-            loadout.primary_texture_switches,
-            2,
-            previous_selection == 2 or not previous_selection
-        ) or applied_any
-    elseif inventory.restore_henchman_default_weapon then
-        applied_any = inventory:restore_henchman_default_weapon(2, previous_selection == 2 or not previous_selection) or applied_any
+        primary_ok = HenchmenU37._apply_factory_weapon(unit, loadout.primary,
+            loadout.primary_blueprint_string, loadout.primary_weapon_id,
+            loadout.primary_texture_switches, 2, previous_selection == 2 or not previous_selection)
     end
-
+    if not primary_ok and inventory.restore_henchman_default_weapon then
+        primary_ok = inventory:restore_henchman_default_weapon(2,
+            previous_selection == 2 or not previous_selection, loadout.secondary ~= nil)
+    end
     if loadout.secondary then
-        applied_any = HenchmenU37._apply_factory_weapon(
-            unit,
-            loadout.secondary,
-            loadout.secondary_blueprint_string,
-            loadout.secondary_weapon_id,
-            loadout.secondary_texture_switches,
-            1,
-            previous_selection == 1 or (not previous_selection and not loadout.primary)
-        ) or applied_any
-    elseif inventory.restore_henchman_default_weapon then
-        applied_any = inventory:restore_henchman_default_weapon(1, previous_selection == 1 or (not previous_selection and not loadout.primary)) or applied_any
+        secondary_ok = HenchmenU37._apply_factory_weapon(unit, loadout.secondary,
+            loadout.secondary_blueprint_string, loadout.secondary_weapon_id,
+            loadout.secondary_texture_switches, 1, previous_selection == 1 or not primary_ok)
     end
-
-    if applied_any and not inventory:equipped_selection() then
-        if inventory:is_selection_available(2) then
-            inventory:equip_selection(2, true)
-        elseif inventory:is_selection_available(1) then
-            inventory:equip_selection(1, true)
-        end
+    if not secondary_ok and inventory.restore_henchman_default_weapon then
+        inventory:restore_henchman_default_weapon(1, previous_selection == 1)
+    end
+    if inventory.ensure_henchman_weapon then
+        inventory:ensure_henchman_weapon()
+    elseif not inventory:equipped_selection() then
+        if inventory:is_selection_available(2) then inventory:equip_selection(2, true)
+        elseif inventory:is_selection_available(1) then inventory:equip_selection(1, true) end
     end
 
     HenchmenU37.apply_armor_variant(unit, loadout.armor_variant)

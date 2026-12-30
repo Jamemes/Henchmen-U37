@@ -33,6 +33,71 @@ end
 -- on an unloaded weapon unit can crash the native engine (access violation).
 local HU37_IDS_UNIT = Idstring("unit")
 
+-- Native NPC selection indexes are not the same as the player's category.
+-- Wolf's stock MP5, for example, is his primary but occupies NPC slot 1.
+-- Weapon use-data is constructed per instance by RaycastWeaponBase in U37.
+local function _hu37_set_weapon_slot(weapon, logical_slot)
+    if not alive(weapon) then return false end
+    local base = weapon:base()
+    if not base or type(base.get_use_data) ~= "function" then return false end
+    local use_data = base:get_use_data("npc")
+    if type(use_data) ~= "table" then return false end
+    use_data.selection_index = logical_slot
+    base._hu37_crew_logical_slot = logical_slot
+    return true
+end
+
+local function _hu37_live_selection(inventory, slot)
+    local selection = inventory._available_selections and inventory._available_selections[slot]
+    return selection and alive(selection.unit) and selection.unit or nil
+end
+
+local function _hu37_find_stock(inventory, name)
+    if not name then return nil end
+    for slot, selection in pairs(inventory._available_selections or {}) do
+        local weapon = selection.unit
+        if alive(weapon) and weapon:name() == name and not weapon:base()._hu37_use_player_stats then
+            return weapon, slot
+        end
+    end
+end
+
+local function _hu37_native_default(inventory, choice)
+    local base = inventory._unit:base()
+    local td = base and tweak_data.character[base._tweak_table]
+    local choices = td and td.weapon and td.weapon.weapons_of_choice
+    if choices then return choices[choice] end
+    -- U37 HuskTeamAIBase:default_weapon_name() ignores its argument and
+    -- always returns the primary; do not use it for a missing secondary.
+    if choice == "primary" and base and type(base.default_weapon_name) == "function" then
+        return base:default_weapon_name("primary")
+    end
+end
+
+local function _hu37_remove_selection(inventory, slot)
+    local selection = inventory._available_selections and inventory._available_selections[slot]
+    if not selection then return end
+    local weapon = selection.unit
+    local was_equipped = inventory:equipped_selection() == slot
+    inventory:remove_selection(slot, true)
+    if alive(weapon) then
+        weapon:set_slot(0)
+        World:delete_unit(weapon)
+    end
+    if was_equipped then inventory:_call_listeners("unequip") end
+end
+
+local function _hu37_move_stock(inventory, unit, from, target, equip)
+    if from == target then return true end
+    if not _hu37_set_weapon_slot(unit, target) then return false end
+    local was_equipped = inventory:equipped_selection() == from
+    -- Remove the old mapping/listener without destroying the weapon; native
+    -- add_unit safely replaces any old occupant of the destination slot.
+    inventory:remove_selection(from, true)
+    inventory:add_unit(unit, equip or was_equipped, true)
+    return _hu37_live_selection(inventory, target) == unit
+end
+
 function TeamAIInventory:add_unit_by_factory_blueprint(factory_id, equip, instant, blueprint, texture_switches, cosmetics, weapon_id, selection_index)
     local factory_weapon = tweak_data.weapon.factory[factory_id]
     if not factory_weapon or not factory_weapon.unit then
@@ -42,6 +107,10 @@ function TeamAIInventory:add_unit_by_factory_blueprint(factory_id, equip, instan
 
     local ids_unit_name = Idstring(factory_weapon.unit)
     managers.dyn_resource:load(HU37_IDS_UNIT, ids_unit_name, managers.dyn_resource.DYN_RESOURCES_PACKAGE, nil)
+    if managers.dyn_resource.is_resource_ready and not managers.dyn_resource:is_resource_ready(
+        HU37_IDS_UNIT, ids_unit_name, managers.dyn_resource.DYN_RESOURCES_PACKAGE) then
+        return nil
+    end
 
     local new_unit = World:spawn_unit(ids_unit_name, Vector3(), Rotation())
     if not alive(new_unit) or not new_unit:base() then
@@ -106,11 +175,31 @@ function TeamAIInventory:add_unit_by_factory_blueprint(factory_id, equip, instan
     if weapon_base._hu37_use_player_stats and weapon_base.update_damage then
         weapon_base:update_damage()
     end
+    if (selection_index == 1 or selection_index == 2) and not _hu37_set_weapon_slot(new_unit, selection_index) then
+        Application:error("[HenchmenU37] Cannot assign crafted weapon slot", tostring(factory_id))
+        new_unit:set_slot(0)
+        World:delete_unit(new_unit)
+        return nil
+    end
     self:add_unit(new_unit, equip, instant)
     return new_unit
 end
 
 function TeamAIInventory:add_unit_by_factory_name(factory_id, equip, instant, blueprint_string, texture_switches, cosmetics_string, weapon_id, selection_index)
+    -- Native husk set_equipped_weapon does not send the logical slot. Reuse
+    -- the applied profile so later native RPCs cannot undo slot normalization.
+    local loadout = self._hu37_applied_loadout
+    if loadout and not selection_index then
+        for index, key in pairs({[2] = "primary", [1] = "secondary"}) do
+            if loadout[key] == factory_id and (not blueprint_string or blueprint_string == ""
+                or loadout[key .. "_blueprint_string"] == blueprint_string) then
+                selection_index = index
+                weapon_id = weapon_id or loadout[key .. "_weapon_id"]
+                texture_switches = texture_switches or loadout[key .. "_texture_switches"]
+                break
+            end
+        end
+    end
     local blueprint
     if blueprint_string and blueprint_string ~= "" then
         local ok, result = pcall(function()
@@ -140,31 +229,101 @@ end
 
 -- Reverting a crafted slot must restore the character's real native NPC
 -- weapon, not leave the previous custom gun equipped.
-function TeamAIInventory:restore_henchman_default_weapon(slot, equip)
-    local index=slot=="primary" and 2 or slot=="secondary" and 1 or tonumber(slot)
-    if index~=1 and index~=2 then return false end
-    local choice=index==2 and "primary" or "secondary"
-    local base=self._unit:base()
-    local td=tweak_data.character[base._tweak_table]
-    local default=td and td.weapon and td.weapon.weapons_of_choice and td.weapon.weapons_of_choice[choice]
-    local old=self._available_selections and self._available_selections[index]
-    local old_unit=old and old.unit
+function TeamAIInventory:restore_henchman_default_weapon(slot, equip, force_primary_slot)
+    local index = slot == "primary" and 2 or slot == "secondary" and 1 or tonumber(slot)
+    if index ~= 1 and index ~= 2 then return false end
+    local choice = index == 2 and "primary" or "secondary"
+    local default = _hu37_native_default(self, choice)
+
     if default then
-        if alive(old_unit) and old_unit:name()==default and not old_unit:base()._hu37_use_player_stats then
-            if equip and self:equipped_selection()~=index then self:equip_selection(index,true) end
-            return true
+        -- Find the stock weapon by unit name, not by logical category number.
+        local weapon, actual = _hu37_find_stock(self, default)
+        if not weapon then
+            self:add_unit_by_name(default, equip or self:equipped_selection() == index)
+            weapon, actual = _hu37_find_stock(self, default)
         end
-        self:add_unit_by_name(default,equip or self:equipped_selection()==index)
+        if not weapon then return false end
+
+        -- Keep Wolf's unmodified MP5 in its native slot 1 unless we need
+        -- slot 1 for a separately selected secondary. In that case relocate
+        -- this weapon to slot 2 before adding the secondary.
+        if actual ~= index and (index == 1 or force_primary_slot) then
+            if not _hu37_move_stock(self, weapon, actual, index, equip) then return false end
+            actual = index
+        end
+        weapon:base()._hu37_crew_logical_slot = index
+
+        local other = _hu37_live_selection(self, index)
+        if actual ~= index and alive(other) and other ~= weapon then
+            if self:equipped_selection() == index then equip = true end
+            if equip and self:equipped_selection() ~= actual then self:equip_selection(actual, true) end
+            _hu37_remove_selection(self, index)
+        elseif equip and self:equipped_selection() ~= actual then
+            self:equip_selection(actual, true)
+        end
         return true
     end
-    if alive(old_unit) then
-        local was_equipped=self:equipped_selection()==index
-        self:remove_selection(index,true)
-        if alive(old_unit) then old_unit:set_slot(0); World:delete_unit(old_unit) end
-        if was_equipped and self:is_selection_available(index==2 and 1 or 2) then self:equip_selection(index==2 and 1 or 2,true) end
-        self:_call_listeners("unequip")
+
+    -- An absent stock secondary does not imply an empty physical slot 1.
+    -- It may contain Wolf's only weapon, or another valid logical primary.
+    local old = _hu37_live_selection(self, index)
+    local other_index = index == 2 and 1 or 2
+    local other = _hu37_live_selection(self, other_index)
+    if old then
+        local base = old:base()
+        local primary_default = _hu37_native_default(self, "primary")
+        if index == 1 and (base._hu37_crew_logical_slot == 2
+            or (primary_default and old:name() == primary_default and not base._hu37_use_player_stats))
+            and not other then
+            return true
+        end
+        -- Never destroy the last live weapon merely to clear an empty
+        -- category. If a requested replacement failed, keep the valid gun.
+        if not other then return true end
+        if self:equipped_selection() == index then self:equip_selection(other_index, true) end
+        _hu37_remove_selection(self, index)
     end
     return true
+end
+
+-- Re-equip an existing valid weapon, or restore the character's stock
+-- primary if every inventory entry was lost. Native equip_selection assumes
+-- the old selection is valid, so clear a stale equipped pointer first.
+function TeamAIInventory:henchman_equipped_logical_slot()
+    local index = self:equipped_selection()
+    if not index then return nil end
+    local weapon = _hu37_live_selection(self, index)
+    if not weapon then return nil end
+    local base = weapon:base()
+    if base._hu37_crew_logical_slot then return base._hu37_crew_logical_slot end
+    local primary = _hu37_native_default(self, "primary")
+    if primary and weapon:name() == primary and not base._hu37_use_player_stats then return 2 end
+    return index
+end
+
+function TeamAIInventory:ensure_henchman_weapon()
+    local equipped = self:equipped_selection()
+    if equipped and _hu37_live_selection(self, equipped) then return _hu37_live_selection(self, equipped) end
+    if equipped then
+        self._equipped_selection = nil
+        if self._available_selections and self._available_selections[equipped]
+            and not _hu37_live_selection(self, equipped) then
+            self._available_selections[equipped] = nil
+        end
+    end
+    for _, index in ipairs({2, 1}) do
+        if _hu37_live_selection(self, index) then
+            self:equip_selection(index, true)
+            return _hu37_live_selection(self, self:equipped_selection())
+        end
+        if self._available_selections and self._available_selections[index] then
+            self._available_selections[index] = nil
+        end
+    end
+    if self:restore_henchman_default_weapon(2, true) then
+        local index = self:equipped_selection()
+        if index then return _hu37_live_selection(self, index) end
+    end
 end
 
 -- U37's native preload accepts a level table, but its mask visibility path
@@ -246,7 +405,7 @@ end
 HenchmenU37=HenchmenU37 or {}
 function HenchmenU37.install_husk_team_ai_inventory()
     if not HuskTeamAIInventory or not TeamAIInventory then return end
-    for _,method in ipairs({"preload_mask","_unload_mask","set_mask_visibility","restore_henchman_default_weapon",
+    for _,method in ipairs({"preload_mask","_unload_mask","set_mask_visibility","restore_henchman_default_weapon","ensure_henchman_weapon","henchman_equipped_logical_slot",
         "add_unit_by_factory_blueprint","add_unit_by_factory_name"}) do
         if TeamAIInventory[method] then HuskTeamAIInventory[method]=TeamAIInventory[method] end
     end

@@ -2,7 +2,7 @@
     "name": "Henchmen U37",
     "description": "Original PAYDAY 2 Crew Management interface ported to Update 37.1 with version-checked compatibility shims, three independent AI profiles, 3D previews, crafted weapons, masks, armor variants, skills and abilities.",
     "author": "Jamemes",
-    "version": "0.10.21-alpha",
+    "version": "0.10.22-alpha",
     "blt_version": 2,
     "hooks": [
         {
@@ -20,6 +20,14 @@
         {
             "hook_id": "lib/units/player_team/logics/teamailogictravel",
             "script_path": "hooks/crew_inspire.lua"
+        },
+        {
+            "hook_id": "lib/units/player_team/logics/teamailogictravel",
+            "script_path": "hooks/teamai_weapon_guard.lua"
+        },
+        {
+            "hook_id": "lib/units/player_team/logics/teamailogicassault",
+            "script_path": "hooks/teamai_weapon_guard.lua"
         },
         {
             "hook_id": "lib/units/weapons/raycastweaponbase",

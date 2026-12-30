@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.22-alpha
+
+- Fix Wolf losing his native MP5 during default equipment restoration: U37.1 stores his only primary in physical NPC slot 1, and the previous empty-secondary cleanup deleted it. Preserve that weapon and move it to logical slot 2 only when a separately equipped secondary requires slot 1.
+- Assign crafted primary/secondary to their intended per-instance inventory slots and retain the correct equipped logical category. Restore stock when custom weapon assembly fails, repair stale/empty selections, and reuse existing weapons on native husk synchronization.
+- Guard Team AI travel and assault entry/update against missing weapons or weapon ranges by recovering actual stock equipment and its native range. Do not invent a range or change enemy AI.
+- Add regression tests for Wolf’s precise native slot, default reset, mismatched factory slots, failed factories, husk sync and the reported nil weapon_range errors. 30 Lua tests pass; live gameplay remains to be tested.
+
 ## 0.10.21-alpha
 
 - Fix Character Priority showing Automatic character labels instead of dice. Draw the original 64×64 dice directly in the native row from 754 exact-alpha nonoverlapping rectangles. The random slot has no dependency on the shared crew-art helper or missing modern texture and no text fallback.
