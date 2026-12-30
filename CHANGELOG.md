@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.20-alpha
+
+- Scale the native Team AI bullet damage interval with equipped armor: 0 / 0.04 / 0.08 / 0.12 / 0.18 / 0.25 / 0.35 seconds for levels 1–7. Host-received bullet reports share the same interval; the classic stronger-hit exception and actual damage amounts remain intact.
+- Gradually reduce ordinary hurt animation severity as armor improves. ICTV suppresses ordinary hurt animations completely using the native damage-received result. Real bleedout, death, taser, arrest and other special reactions remain unchanged.
+- Restrict crew armor to the player’s native U37.1 unlocks and level. ICTV requires the basic Juggernaut skill. Locked items are visible but cannot be equipped through grids, cycling or direct loadout selection.
+- Verify saved primary/secondary and armor choices after progression is fully loaded, after weapon/armor upgrade revocation and after Infamy/reset. Restore only now-unavailable equipment to default; preserve player inventory and other crew profile selections.
+- Use the original supplied random-character dice icon through the texture-independent renderer, fix cumulative row coordinate overlap and crop padded armor images to the actual visible area. Keep the equipped label clear and leave regular player armor inventory unchanged.
+- Add regression coverage for all seven armor tiers, host sync, stagger suppression, progression/reset and the crew icon/armor layout. All 29 standalone Lua tests pass; live gameplay and rendering still require confirmation.
+
 ## 0.10.19-alpha
 
 - Restore full 128×128 source alpha masks for all 17 Crew Skill, Crew Ability and Empty icons instead of upscaling 48×48 images. Preserve the original artwork and increase alpha precision from 8 to 32 intensity values.

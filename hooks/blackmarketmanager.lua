@@ -481,19 +481,197 @@ function BlackMarketManager:set_selected_henchmen_profile(index)
     return index
 end
 
+-- U37.1 shares progression across all crew profiles. Native armor unlocks
+-- are granted by UpgradesManager:on_aquired_armor and revoked by the skill
+-- respec path; native weapons keep their crafted items when infamy resets
+-- their unlock flags. Do not mutate the player's inventory to fix a crew slot.
+local function _hu37_progression_ready(self)
+    if self._hu37_crew_progress_pending then return false end
+    local savefile = managers and managers.savefile
+    if savefile and type(savefile.is_in_loading_sequence) == "function" then
+        local ok, loading = pcall(savefile.is_in_loading_sequence, savefile)
+        if ok and loading then return false end
+    end
+    return true
+end
+
+local function _hu37_player_level()
+    local experience = managers and managers.experience
+    if experience and type(experience.current_level) == "function" then
+        local ok, level = pcall(experience.current_level, experience)
+        if ok and type(level) == "number" then return level end
+    end
+end
+
+local function _hu37_required_level(match)
+    local upgrades = tweak_data and tweak_data.upgrades or {}
+    for level, entry in pairs(upgrades.level_tree or {}) do
+        for _, id in ipairs(entry.upgrades or {}) do
+            if match(id, (upgrades.definitions or {})[id]) then
+                return tonumber(level) or 0
+            end
+        end
+    end
+    return 0
+end
+
+function HenchmenU37.crew_armor_required_level(armor_id)
+    return _hu37_required_level(function(_, def)
+        return def and def.armor_id == armor_id
+    end)
+end
+
+-- Return nil for unavailable progression state (e.g. while a load is in
+-- flight), false for a known locked item, and true for an eligible item.
+function BlackMarketManager:henchman_armor_unlocked(armor_id)
+    local armor = tweak_data and tweak_data.blackmarket and tweak_data.blackmarket.armors
+        and tweak_data.blackmarket.armors[armor_id]
+    if not armor or not armor.sequence then return false end
+    if armor_id == "level_1" then return true end
+    if not _hu37_progression_ready(self) then return nil end
+
+    local state = self._global and self._global.armors
+    if type(state) ~= "table" then return nil end
+    local entry = state[armor_id]
+    if not entry or entry.unlocked ~= true or entry.owned == false then return false end
+    local required, level = HenchmenU37.crew_armor_required_level(armor_id), _hu37_player_level()
+    if level and level < required then return false end
+
+    -- In U37.1 the Improved Combined Tactical Vest is body_armor6 from
+    -- the basic Juggernaut skill, not an armor granted by a player level.
+    if armor_id == "level_7" then
+        local skilltree = managers and managers.skilltree
+        if skilltree and type(skilltree.skill_step) == "function" then
+            local ok, step = pcall(skilltree.skill_step, skilltree, "juggernaut")
+            if ok and type(step) == "number" and step < 1 then return false end
+        end
+    end
+    return true
+end
+
+function BlackMarketManager:henchman_weapon_unlocked(weapon_id)
+    local weapon = weapon_id and tweak_data and tweak_data.weapon and tweak_data.weapon[weapon_id]
+    if not weapon then return false end
+    if not _hu37_progression_ready(self) then return nil end
+    local weapons = self._global and self._global.weapons
+    local entry = weapons and weapons[weapon_id]
+    if type(weapons) == "table" then
+        if not entry or entry.unlocked ~= true then return false end
+    elseif type(self.weapon_unlocked) == "function" then
+        local ok, unlocked = pcall(self.weapon_unlocked, self, weapon_id)
+        if not ok then return nil end
+        if unlocked ~= true then return false end
+    else
+        return nil
+    end
+    local level = _hu37_player_level()
+    local required = entry and tonumber(entry.level)
+    if not required then
+        local parent_id = weapon.parent_weapon_id or weapon_id
+        required = _hu37_required_level(function(id) return id == parent_id end)
+    end
+    return not level or level >= required
+end
+
+local function _hu37_clear_crew_weapon(loadout, key)
+    loadout[key] = nil
+    for _, suffix in ipairs({"_slot", "_blueprint_string", "_texture_switches", "_source_factory_id", "_weapon_id", "_name"}) do
+        loadout[key .. suffix] = nil
+    end
+end
+
+local function _hu37_snapshot_weapon_id(self, loadout, key, category)
+    local id = loadout[key .. "_weapon_id"]
+    if id and id ~= "" then return id end
+    local factory = loadout[key .. "_source_factory_id"] or loadout[key]
+    local weapon_factory = managers and managers.weapon_factory
+    if type(factory) == "string" and weapon_factory and type(weapon_factory.get_weapon_id_by_factory_id) == "function" then
+        local source_factory = factory:gsub("_npc$", "")
+        local ok, result = pcall(weapon_factory.get_weapon_id_by_factory_id, weapon_factory, source_factory)
+        if ok and result then return result end
+    end
+    local slot = loadout[key .. "_slot"]
+    if slot and type(self.get_crafted_category_slot) == "function" then
+        local crafted = self:get_crafted_category_slot(category, slot)
+        return type(crafted) == "table" and crafted.weapon_id or nil
+    end
+end
+
+local function _hu37_sanitize_crew_equipment(self, loadout)
+    if not _hu37_progression_ready(self) or type(loadout) ~= "table" then return loadout end
+    if loadout.armor_variant and self:henchman_armor_unlocked(loadout.armor_variant) == false then
+        loadout.armor_variant = "level_1"
+    end
+
+    for _, pair in ipairs({{"primary", "primaries"}, {"secondary", "secondaries"}}) do
+        local key, category = pair[1], pair[2]
+        local slot = loadout[key .. "_slot"]
+        if loadout[key] or slot then
+            local crafted_missing = slot and type(self.get_crafted_category_slot) == "function"
+                and not self:get_crafted_category_slot(category, slot)
+            local slot_locked = slot and type(self.is_weapon_slot_unlocked) == "function"
+                and self:is_weapon_slot_unlocked(category, slot) == false
+            local weapon_id = _hu37_snapshot_weapon_id(self, loadout, key, category)
+            if crafted_missing or slot_locked or (loadout[key] and not _safe_factory_id(loadout[key]))
+                or (weapon_id and self:henchman_weapon_unlocked(weapon_id) == false) then
+                _hu37_clear_crew_weapon(loadout, key)
+            end
+        end
+    end
+    return loadout
+end
+
+function BlackMarketManager:hu37_verify_equipment_progression()
+    if not _hu37_progression_ready(self) then return false end
+    local profiles = self._global and self._global._selected_henchmen
+    if type(profiles) == "table" then
+        for _, profile in pairs(profiles) do
+            _hu37_sanitize_crew_equipment(self, profile)
+        end
+    end
+    return true
+end
+
+-- The native SavefileManager restores blackmarket before experience and
+-- skills; checking unlock flags in BlackMarketManager:load itself would
+-- wrongly discard valid saved equipment. DLCManager's load-sequence callback
+-- calls verify_dlc_items -> _load_done after all progression is restored.
+if type(BlackMarketManager.load) == "function" then
+    Hooks:PostHook(BlackMarketManager, "load", "HenchmenU37_DeferCrewEquipmentCheck", function(self)
+        self._hu37_crew_progress_pending = true
+    end)
+end
+if type(BlackMarketManager._load_done) == "function" then
+    Hooks:PostHook(BlackMarketManager, "_load_done", "HenchmenU37_LoadedCrewEquipmentCheck", function(self)
+        self._hu37_crew_progress_pending = nil
+        self:hu37_verify_equipment_progression()
+    end)
+end
+-- Infamy calls experience/skilltree reset before reset_equipped; a hard
+-- reset calls blackmarket:reset. Skill refunds revoke armor/weapon upgrades.
+for _, method in ipairs({"reset_equipped", "reset", "on_unaquired_armor", "on_unaquired_weapon_platform"}) do
+    if type(BlackMarketManager[method]) == "function" then
+        local reset = method == "reset_equipped" or method == "reset"
+        Hooks:PostHook(BlackMarketManager, method, "HenchmenU37_CrewProgression_" .. method, function(self)
+            if reset then self._hu37_crew_progress_pending = nil end
+            self:hu37_verify_equipment_progression()
+        end)
+    end
+end
+
 function BlackMarketManager:henchman_loadout(index)
     index = _valid_index(index)
     self._global._selected_henchmen = self._global._selected_henchmen or {}
     if not self._global._selected_henchmen[index] then
         self._global._selected_henchmen[index] = deep_clone(self._defaults.henchman)
     end
-    return _normalize_default_mask(self._global._selected_henchmen[index])
+    return _hu37_sanitize_crew_equipment(self, _normalize_default_mask(self._global._selected_henchmen[index]))
 end
 
 function BlackMarketManager:set_henchman_loadout(index, loadout)
     index = _valid_index(index)
     self._global._selected_henchmen = self._global._selected_henchmen or {}
-    self._global._selected_henchmen[index] = _normalize_default_mask(deep_clone(loadout or self._defaults.henchman))
+    self._global._selected_henchmen[index] = _hu37_sanitize_crew_equipment(self, _normalize_default_mask(deep_clone(loadout or self._defaults.henchman)))
 end
 
 function BlackMarketManager:reset_henchman_loadout(index)
@@ -514,19 +692,22 @@ function BlackMarketManager:set_henchman_weapon(index, category, slot)
 
     local loadout = self:henchman_loadout(index)
     if not slot then
-        loadout[key] = nil
-        loadout[slot_key] = nil
-        loadout[key .. "_blueprint_string"] = nil
-        loadout[key .. "_texture_switches"] = nil
-        loadout[key .. "_source_factory_id"] = nil
-        loadout[key .. "_weapon_id"] = nil
-        loadout[key .. "_name"] = nil
+        _hu37_clear_crew_weapon(loadout, key)
         return true
     end
 
     local crafted = self:get_crafted_category_slot(category, slot)
     if not crafted or not crafted.factory_id or not crafted.blueprint then
         return false, "crafted_weapon_missing"
+    end
+
+    local weapon_id = crafted.weapon_id or managers.weapon_factory:get_weapon_id_by_factory_id(crafted.factory_id)
+    if not weapon_id or not tweak_data.weapon[weapon_id] then
+        return false, "weapon_tweak_data_missing"
+    end
+    if self:henchman_weapon_unlocked(weapon_id) ~= true
+        or (type(self.is_weapon_slot_unlocked) == "function" and self:is_weapon_slot_unlocked(category, slot) == false) then
+        return false, "crew_weapon_locked"
     end
 
     local npc_factory_id = crafted.factory_id .. "_npc"
@@ -561,11 +742,6 @@ function BlackMarketManager:set_henchman_weapon(index, category, slot)
         if roundtrip[part_index] ~= part_id then
             return false, "blueprint_roundtrip_mismatch"
         end
-    end
-
-    local weapon_id = crafted.weapon_id or managers.weapon_factory:get_weapon_id_by_factory_id(crafted.factory_id)
-    if not weapon_id or not tweak_data.weapon[weapon_id] then
-        return false, "weapon_tweak_data_missing"
     end
 
     loadout[key] = npc_factory_id
@@ -877,6 +1053,10 @@ function BlackMarketManager:set_henchman_armor_variant(index, armor_id)
         return false, "invalid_armor_variant"
     end
 
+    if self:henchman_armor_unlocked(armor_id) ~= true then
+        return false, "crew_armor_locked"
+    end
+
     local loadout = self:henchman_loadout(index)
     loadout.armor_variant = armor_id
 
@@ -1018,7 +1198,7 @@ end
 -- BlackMarketManager class. A native implementation always takes precedence.
 if type(BlackMarketManager.verfify_crew_loadout) ~= "function" then
     function BlackMarketManager:verfify_crew_loadout()
-        if type(self.henchman_loadout) ~= "function" then
+        if type(self.henchman_loadout) ~= "function" or not _hu37_progression_ready(self) then
             return false
         end
 
@@ -1046,8 +1226,7 @@ if type(BlackMarketManager.verfify_crew_loadout) ~= "function" then
                         loadout.primary, loadout.primary_slot = nil, nil
                     end
                 elseif loadout.primary and not _safe_factory_id(loadout.primary) then
-                    loadout.primary, loadout.primary_slot = nil, nil
-                    loadout.primary_blueprint_string, loadout.primary_texture_switches = nil, nil
+                    _hu37_clear_crew_weapon(loadout, "primary")
                 end
 
                 if loadout.secondary_slot and not crafted_slot_exists("secondaries", loadout.secondary_slot) then
@@ -1057,8 +1236,7 @@ if type(BlackMarketManager.verfify_crew_loadout) ~= "function" then
                         loadout.secondary, loadout.secondary_slot = nil, nil
                     end
                 elseif loadout.secondary and not _safe_factory_id(loadout.secondary) then
-                    loadout.secondary, loadout.secondary_slot = nil, nil
-                    loadout.secondary_blueprint_string, loadout.secondary_texture_switches = nil, nil
+                    _hu37_clear_crew_weapon(loadout, "secondary")
                 end
 
                 if loadout.mask_slot and not crafted_slot_exists("masks", loadout.mask_slot) then

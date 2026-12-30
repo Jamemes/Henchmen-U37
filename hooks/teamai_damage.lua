@@ -1,6 +1,134 @@
 -- Counter-Tase backport for Update 37.1 TeamAIDamage.
--- Keep all normal damage/recovery behavior in the native class and add only
--- the missing ability callbacks.
+-- Keep native damage calculation and recovery; armor changes the interval
+-- between ordinary bullet hits, not the health pool or damage amount.
+
+-- Select the interval at damage time: armor is assigned after the native
+-- TeamAIDamage constructor, and the visual armor sequence can be unavailable.
+-- Keep any native/modded base interval and add only the selected armor bonus.
+local default_armor_intervals = {0, 0.04, 0.08, 0.12, 0.18, 0.25, 0.35}
+local default_stagger_resistance = {0, 0.15, 0.30, 0.45, 0.60, 0.80, 1}
+local hurt_ranks = {light_hurt = 1, hurt = 2, heavy_hurt = 3, expl_hurt = 3}
+local rank_to_hurt = {[0] = "dmg_rcv", "light_hurt", "hurt", "heavy_hurt"}
+
+local function armor_level(damage)
+    local unit = damage._unit
+    local base = alive(unit) and unit.base and unit:base()
+    local id = base and (base._hu37_armor_variant or base._hu37_loadout and base._hu37_loadout.armor_variant)
+    local armors = tweak_data and tweak_data.blackmarket and tweak_data.blackmarket.armors or {}
+    local armor = id and armors[id]
+    return armor and armor.upgrade_level or 1
+end
+
+function TeamAIDamage:_hu37_refresh_armor_damage_interval()
+    local native = self._hu37_native_dmg_interval
+    if native == nil then
+        native = type(self._dmg_interval) == "number" and self._dmg_interval or 0
+        self._hu37_native_dmg_interval = native
+    end
+    local level = armor_level(self)
+    local intervals = tweak_data and tweak_data.upgrades and tweak_data.upgrades.henchman_armor_damage_interval or default_armor_intervals
+    local bonus = intervals[level] or 0
+    if type(bonus) ~= "number" or bonus < 0 then bonus = 0 end
+    local previous = self._dmg_interval
+    self._hu37_armor_damage_bonus = bonus
+    self._dmg_interval = native + bonus
+    -- If equipment changes mid-session, the new armor applies to the
+    -- existing cooldown rather than retaining the old armor's window.
+    if previous ~= self._dmg_interval and type(self._last_received_dmg_t) == "number" then
+        self._next_allowed_dmg_t = self._last_received_dmg_t + self._dmg_interval
+    end
+    return bonus
+end
+
+if not TeamAIDamage._hu37_armor_interval_patched then
+    TeamAIDamage._hu37_armor_interval_patched = true
+
+    -- This is the type selected by TeamAIDamage:_apply_damage after health
+    -- subtraction. Native "dmg_rcv" represents a hit without a hurt action;
+    -- light_hurt only affects the upper body. Preserve all other result
+    -- types (e.g. death, bleedout, fatal, stun and special reactions).
+    local native_damage_type = TeamAIDamage.get_damage_type
+    if native_damage_type then
+        function TeamAIDamage:get_damage_type(...)
+            local hurt = native_damage_type(self, ...)
+            local rank = hurt_ranks[hurt]
+            if not rank then return hurt end
+            local resistances = tweak_data and tweak_data.upgrades
+                and tweak_data.upgrades.henchman_armor_stagger_resistance or default_stagger_resistance
+            local resistance = resistances[armor_level(self)] or 0
+            if type(resistance) ~= "number" or resistance <= 0 then return hurt end
+            if resistance >= 1 then return "dmg_rcv" end
+            -- Fractional rank reduction makes both frequency and severity
+            -- steadily decrease; use one random sample for a fractional rank.
+            local scaled = rank * (1 - resistance)
+            local reduced = math.floor(scaled)
+            if scaled > reduced and math.random() < scaled - reduced then
+                reduced = reduced + 1
+            end
+            if reduced >= rank then return hurt end
+            return rank_to_hurt[reduced]
+        end
+    end
+
+    local native_bullet = TeamAIDamage.damage_bullet
+    if native_bullet then
+        function TeamAIDamage:damage_bullet(...)
+            self:_hu37_refresh_armor_damage_interval()
+            -- The native PlayerDamage._chk_dmg_too_soon permits a larger hit
+            -- even during the cooldown. Preserve that behavior and callbacks.
+            return native_bullet(self, ...)
+        end
+    end
+
+    local native_melee = TeamAIDamage.damage_melee
+    if native_melee then
+        function TeamAIDamage:damage_melee(...)
+            self:_hu37_refresh_armor_damage_interval()
+            -- Native melee still lands immediately, but it also starts the
+            -- ordinary bullet cooldown, as it did in U37.
+            return native_melee(self, ...)
+        end
+    end
+
+    -- U37's host sync_damage_bullet path bypasses the normal interval and
+    -- doesn't record last damage. Apply the same interval for host-received
+    -- bullet reports (the RPC damage value is in health granularity units).
+    -- HuskTeamAIDamage overrides its own sync method; do not alter it.
+    local native_sync = TeamAIDamage.sync_damage_bullet
+    local native_apply = TeamAIDamage._apply_damage
+    if native_sync and native_apply then
+        function TeamAIDamage:_apply_damage(attack_data, result, ...)
+            local sync_armor_bullet = self._hu37_sync_armor_bullet
+            -- Consume the context before native callbacks to avoid recording
+            -- another damage event triggered recursively by a listener.
+            if sync_armor_bullet then self._hu37_sync_armor_bullet = nil end
+            local damage_percent, health_subtracted = native_apply(self, attack_data, result, ...)
+            if sync_armor_bullet and result.variant == "bullet" then
+                local t = TimerManager:game():time()
+                self._last_received_dmg_t = t
+                self._last_received_dmg = health_subtracted
+                self._next_allowed_dmg_t = t + self._dmg_interval
+            end
+            return damage_percent, health_subtracted
+        end
+
+        function TeamAIDamage:sync_damage_bullet(attacker, damage, ...)
+            local bonus = self:_hu37_refresh_armor_damage_interval()
+            if bonus <= 0 or type(damage) ~= "number" or type(self._HEALTH_TOTAL_PERCENT) ~= "number" then
+                return native_sync(self, attacker, damage, ...)
+            end
+            if not self:_cannot_take_damage()
+                and PlayerDamage._chk_dmg_too_soon(self, damage * self._HEALTH_TOTAL_PERCENT) then
+                return
+            end
+            local old = self._hu37_sync_armor_bullet
+            self._hu37_sync_armor_bullet = true
+            local result = native_sync(self, attacker, damage, ...)
+            self._hu37_sync_armor_bullet = old
+            return result
+        end
+    end
+end
 
 function TeamAIDamage:give_shock_to_taser_no_damage()
     local taser_unit = self._taser_unit

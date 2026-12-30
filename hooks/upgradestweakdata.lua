@@ -4,6 +4,13 @@
 Hooks:PostHook(UpgradesTweakData, "init", "HenchmenU37_AddCrewSkillDefinitions", function(self)
     self.values = self.values or {}
     self.values.team = self.values.team or {}
+    -- Additional native TeamAI bullet damage delay by U37 armor level.
+    -- Suit preserves the classic 0-second AI interval. ICTV reaches the
+    -- 0.35-second interval; larger hits may still pass.
+    self.henchman_armor_damage_interval = {0, 0.04, 0.08, 0.12, 0.18, 0.25, 0.35}
+    -- Resistance applies to ordinary hurt animation severity only, not
+    -- actual damage, getting downed, tased, arrested or killed.
+    self.henchman_armor_stagger_resistance = {0, 0.15, 0.30, 0.45, 0.60, 0.80, 1}
 
     local values = {
         crew_add_health = {6},

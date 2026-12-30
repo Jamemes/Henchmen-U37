@@ -29,7 +29,7 @@ dofile("hooks/blackmarketmanager.lua")
 dofile("hooks/upgradestweakdata.lua")
 post.HenchmenU37_AddCrewSkillDefinitions(tweak_data.upgrades)
 local profiles = {{}, {}, {}}
-local market = setmetatable({_global = {_selected_henchmen = profiles}}, {__index = BlackMarketManager})
+local market = setmetatable({_global = {_selected_henchmen = profiles, weapons = {amcar = {unlocked = true}, pistol = {unlocked = true}, rifle = {unlocked = true}}}}, {__index = BlackMarketManager})
 local component = setmetatable({post_event = function() end}, {__index = MenuComponentManager})
 local opened
 managers = {blackmarket = market, menu_component = component, localization = {

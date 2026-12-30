@@ -37,7 +37,7 @@ tweak_data={
 }
 local player_masks={[1]={mask_id="character_locked",blueprint={}},[2]={mask_id="custom",blueprint={pattern={id="pattern"}}}}
 local player_weapons={[3]={weapon_id="rifle",factory_id="rifle",blueprint={"barrel"}}}
-local market=setmetatable({_globals={},_global={_selected_henchmen={{},{},{}}},_defaults={henchman={}}}, {__index=BlackMarketManager})
+local market=setmetatable({_globals={},_global={_selected_henchmen={{},{},{}},weapons={rifle={unlocked=true,level=0}}},_defaults={henchman={}}}, {__index=BlackMarketManager})
 function market:get_crafted_category(cat) return cat=="masks" and player_masks or player_weapons end
 function market:get_crafted_category_slot(cat,slot) return self:get_crafted_category(cat)[slot] end
 function market:is_mask_slot_unlocked(slot) return slot==2 end

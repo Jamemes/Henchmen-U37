@@ -125,7 +125,7 @@ BlackMarketGuiSlotItem={texture_loaded_clbk=function(self,id)
 end}
 _hu37_has_method=function(c,n) return type(c[n])=="function" end
 unpack = unpack or table.unpack
-run(between(compat,"if BlackMarketGuiSlotItem and _hu37_has_method(BlackMarketGuiSlotItem, \"texture_loaded_clbk\")","-- U37 sizes text fields"))
+run(between(compat,"-- The old stock armor art","-- U37 sizes text fields"))
 local slot={_panel=panel,_data=grid}
 BlackMarketGuiSlotItem.texture_loaded_clbk(slot,"skill")
 assert(slot._bitmap.crop[1]==128 and slot._bitmap.crop[3]==128)

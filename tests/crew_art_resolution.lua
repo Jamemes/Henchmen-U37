@@ -84,4 +84,4 @@ for id,hex in pairs(masks) do
     local high,hn=raster(id,80)
     assert(hn==192 and next(high))
 end
-print("PASS: 17 source-resolution masks, 720p/1080p/1440p screen grids, area filtering, bounded cache, no overlaps; max rects",max_rects,"total",total_rects)
+print("PASS: 18 source-resolution masks, 720p/1080p/1440p screen grids, area filtering, bounded cache, no overlaps; max rects",max_rects,"total",total_rects)

@@ -1,3 +1,11 @@
+# Validation for 0.10.20-alpha
+
+- `tests/team_ai_armor_damage_interval.lua`: seven armor intervals from 0 to 0.35 seconds; normal and host-received bullet damage share the timer, stronger hits bypass it, armor changes shorten the existing timer, native special damage remains. For identical random values, ordinary stagger severity is monotonically reduced across armor levels; ICTV returns the native no-animation damage-received result for light/moderate/heavy hurt. Actual fatal/bleedout/stun results are unchanged.
+- `tests/crew_equipment_progression.lua`: progression checks use U37.1 armor unlock flags and actual level tree (including lower level armor unlocked out of order); ICTV requires basic Juggernaut. Raw load defers checks until `_load_done`. Respec, Infamy/reset and lazy reads reset only invalid equipment; player-crafted inventory and unrelated crew fields remain unchanged. Locked rows and cycling are gated.
+- `tests/crew_dice_armor_icons.lua`: original dice asset uses source-alpha geometry; row center positions are local, cropped armor fits the label-safe content area, highlight does not create a duplicate, native player armor grid stays unchanged.
+- Run all 29 standalone Lua tests and parse all 59 runtime/test Lua files. Check the install ZIP source bytes and CRCs. No live Diesel runtime is available.
+- Live test: compare bots wearing suit and ICTV under sustained ordinary fire, check regular damage still occurs and ICTV does not play hurt animations; verify bleedout and taser reactions. Check all armor tiers at level/skill gates, respec Juggernaut, perform infamy/reset on a test save, and inspect crew rows and random/armor selectors.
+
 # Validation for 0.10.19-alpha
 
 - The supplied screenshot matched the previous 48×48 masks enlarged to display size. The new source masks retain 278,528 original 8-bit alpha values byte-for-byte from the supplied DDS cells (17 × 128 × 128).

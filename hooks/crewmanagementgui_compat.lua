@@ -117,7 +117,8 @@ function HenchmenU37.ensure_crew_blackmarket_api(blackmarket)
     local compatibility_methods = {
         "get_mask_icon", "get_character_icon", "get_weapon_icon_path",
         "is_weapon_category_allowed_for_crew", "is_crew_item_unlocked",
-        "crafted_mask_unlocked", "verfify_crew_loadout"
+        "crafted_mask_unlocked", "verfify_crew_loadout",
+        "henchman_armor_unlocked", "henchman_weapon_unlocked"
     }
 
     for _, method_name in ipairs(compatibility_methods) do
@@ -269,6 +270,7 @@ end
 
 if type(BlackMarketManager) == "table" and not _hu37_has_method(BlackMarketManager, "verfify_crew_loadout") then
     function BlackMarketManager:verfify_crew_loadout()
+        if type(self.hu37_verify_equipment_progression) == "function" and not self:hu37_verify_equipment_progression() then return false end
         for index = 1, 3 do
             local loadout = self:henchman_loadout(index)
             if loadout.primary_slot and not self:get_crafted_category_slot("primaries", loadout.primary_slot) then
@@ -280,7 +282,8 @@ if type(BlackMarketManager) == "table" and not _hu37_has_method(BlackMarketManag
             if loadout.mask_slot and not self:get_crafted_category_slot("masks", loadout.mask_slot) then
                 self:set_henchman_mask(index, nil)
             end
-            if loadout.armor_variant and not (tweak_data.blackmarket.armors and tweak_data.blackmarket.armors[loadout.armor_variant]) then
+            if loadout.armor_variant and (not (tweak_data.blackmarket.armors and tweak_data.blackmarket.armors[loadout.armor_variant])
+                or type(self.henchman_armor_unlocked) == "function" and self:henchman_armor_unlocked(loadout.armor_variant) == false) then
                 loadout.armor_variant = "level_1"
             end
             if loadout.skill and not (tweak_data.upgrades.crew_skill_definitions or {})[loadout.skill] then
@@ -450,7 +453,7 @@ if CrewManagementGui then
         local name = armor and _hu37_localized(armor.name_id, armor_id) or _hu37_localized("hu37_unknown_armor", "Unknown armor")
         local texture = "guis/textures/pd2/blackmarket/icons/armors/" .. tostring(armor_id)
         local category_text = managers.localization:to_upper_text("hu37_armor_slot")
-        return CrewManagementGuiLoadoutItem:new(self, panel, {layer = 1, texture = texture}, name, category_text,
+        return CrewManagementGuiLoadoutItem:new(self, panel, {layer = 1, texture = texture, hu37_armor_icon = armor_id, hu37_fallback_text = name}, name, category_text,
             callback(self, self, "open_suit_menu", index),
             callback(self, self, "previous_suit", index),
             callback(self, self, "next_suit", index))
@@ -488,22 +491,32 @@ if CrewManagementGui then
         end)
         for i, armor_id in ipairs(ids) do
             local armor = armors[armor_id]
-            local equipped = armor_id == current
+            local unlocked = HenchmenU37.crew_blackmarket_boolean("henchman_armor_unlocked", armor_id)
+            local equipped = unlocked and armor_id == current
+            local level = HenchmenU37.crew_armor_required_level and HenchmenU37.crew_armor_required_level(armor_id) or 0
             data[i] = {
                 name = armor_id,
                 name_localized = _hu37_localized(armor.name_id, armor_id),
                 category = "armor_variants",
                 slot = i,
-                unlocked = true,
+                unlocked = unlocked,
                 equipped = equipped,
+                level = level,
+                skill_based = armor_id == "level_7",
+                skill_name = armor_id == "level_7" and "bm_menu_skill_locked_level_7" or nil,
+                lock_texture = not unlocked and (armor_id == "level_7" and "guis/textures/pd2/lock_skill" or "guis/textures/pd2/lock_level") or nil,
                 bitmap_texture = "guis/textures/pd2/blackmarket/icons/armors/" .. armor_id,
-                buttons = {equipped and "custom_unselect" or "custom_select"}
+                hu37_armor_icon = armor_id,
+                hu37_icon_fallback = _hu37_localized(armor.name_id, armor_id),
+                buttons = unlocked and {equipped and "custom_unselect" or "custom_select"} or {}
             }
+            if HenchmenU37.crew_grid_item_icon then HenchmenU37.crew_grid_item_icon(data[i], data[i].bitmap_texture) end
         end
     end
 
     function CrewManagementGui:select_armor_variant(index, data, gui)
-        if not data or not data.name or data.name == "empty" then return end
+        if not data or not data.name or data.name == "empty" or data.unlocked == false
+            or not HenchmenU37.crew_blackmarket_boolean("henchman_armor_unlocked", data.name) then return false end
         local success, reason = managers.blackmarket:set_henchman_armor_variant(index, data.name)
         if not success then
             Application:error("[HenchmenU37] Could not set armor variant", index, data.name, reason)
@@ -515,20 +528,26 @@ if CrewManagementGui then
     function CrewManagementGui:previous_suit(index)
         local ids = {}
         for armor_id, armor in pairs(tweak_data.blackmarket.armors or {}) do
-            if type(armor) == "table" and armor.sequence then table.insert(ids, armor_id) end
+            if type(armor) == "table" and armor.sequence and HenchmenU37.crew_blackmarket_boolean("henchman_armor_unlocked", armor_id) then
+                table.insert(ids, armor_id)
+            end
         end
         table.sort(ids)
         local loadout = managers.blackmarket:henchman_loadout(index)
         local current = loadout.armor_variant or "level_1"
         local position = index_of(ids, current) or 1
         local next_id = ids[position - 1] or ids[#ids]
-        if next_id then managers.blackmarket:set_henchman_armor_variant(index, next_id); _hu37_refresh(self, index, self, true) end
+        if next_id and next_id ~= current and managers.blackmarket:set_henchman_armor_variant(index, next_id) then
+            _hu37_refresh(self, index, self, true)
+        end
     end
 
     function CrewManagementGui:next_suit(index)
         local ids = {}
         for armor_id, armor in pairs(tweak_data.blackmarket.armors or {}) do
-            if type(armor) == "table" and armor.sequence then table.insert(ids, armor_id) end
+            if type(armor) == "table" and armor.sequence and HenchmenU37.crew_blackmarket_boolean("henchman_armor_unlocked", armor_id) then
+                table.insert(ids, armor_id)
+            end
         end
         table.sort(ids)
         if #ids == 0 then return end
@@ -536,7 +555,9 @@ if CrewManagementGui then
         local current = loadout.armor_variant or "level_1"
         local position = index_of(ids, current) or 0
         local next_id = ids[position % #ids + 1]
-        if next_id then managers.blackmarket:set_henchman_armor_variant(index, next_id); _hu37_refresh(self, index, self, true) end
+        if next_id and next_id ~= current and managers.blackmarket:set_henchman_armor_variant(index, next_id) then
+            _hu37_refresh(self, index, self, true)
+        end
     end
 
     -- Modern suit/glove pages do not exist in Update 37.1. Keep all callbacks
@@ -618,8 +639,13 @@ if CrewManagementGui then
             item.equipped = item.slot and loadout.primary_slot == item.slot or false
             local weapon_tweak = item.name and tweak_data.weapon[item.name]
             local supported = crew_weapon_allowed(weapon_tweak)
-            if item.slot and not item.empty_slot and item.name ~= "empty" and item.unlocked and supported then
+            if item.slot and not item.empty_slot and item.name ~= "empty" and item.unlocked and supported
+                and HenchmenU37.crew_blackmarket_boolean("henchman_weapon_unlocked", item.name) then
                 table.insert(item.buttons, item.equipped and "w_unequip" or "w_equip")
+            elseif item.slot and not item.empty_slot and item.name ~= "empty" and supported and item.unlocked
+                and not HenchmenU37.crew_blackmarket_boolean("henchman_weapon_unlocked", item.name) then
+                item.unlocked = false
+                item.lock_texture = item.lock_texture or "guis/textures/pd2/lock_level"
             elseif item.slot and not item.empty_slot and item.name ~= "empty" and not supported then
                 item.unlocked = false
                 item.lock_texture = "guis/textures/pd2/lock_incompatible"
@@ -781,7 +807,7 @@ if CrewManagementGui then
     end
 
     function CrewManagementGui:select_weapon(index, data, gui)
-        if not data or not data.slot then return end
+        if not data or not data.slot or data.unlocked == false then return false end
         local category = data.category or "primaries"
         local slot
         if not data.equipped and not data.hu37_default_weapon then
@@ -1050,10 +1076,51 @@ if BlackMarketGuiSlotItem and _hu37_has_method(BlackMarketGuiSlotItem, "init") a
     end
 end
 
+-- The old stock armor art has a large transparent border, and the native
+-- inventory highlight animation shrinks the whole texture to 65%. Crop
+-- the unused border, preserve aspect and reserve the equipped-label band.
+-- This only changes the crew armor grid, not the player's armor inventory.
+local function _hu37_layout_crew_armor(slot, highlighted)
+    local data, bitmap, panel = slot._data, slot._bitmap, slot._panel
+    if not data or not data.hu37_armor_icon or not alive(bitmap) or not alive(panel) then return false end
+    local tw, th = bitmap:texture_width(), bitmap:texture_height()
+    if type(tw) ~= "number" or type(th) ~= "number" or tw <= 0 or th <= 0 then return false end
+    local rect = slot._hu37_armor_rect
+    if not rect and HenchmenU37.crew_armor_texture_rect then
+        rect = HenchmenU37.crew_armor_texture_rect(data.hu37_armor_icon, tw, th)
+        slot._hu37_armor_rect = rect
+    end
+    if rect and bitmap.set_texture_rect then
+        bitmap:set_texture_rect(rect[1], rect[2], rect[3], rect[4])
+        tw, th = rect[3], rect[4]
+    end
+    local w, h = panel:w(), panel:h()
+    if w <= 0 or h <= 0 then return false end
+    local top = math.min(h * 0.3, (tweak_data.menu.pd2_small_font_size or 16) + 8)
+    local inset = math.min(5, h * 0.05)
+    local content_h = math.max(1, h - top - inset)
+    local content_w = math.max(1, w - 2 * inset)
+    local fit = math.min(content_w / tw, content_h / th) * (highlighted and 0.96 or 0.84)
+    if bitmap.stop then bitmap:stop() end
+    bitmap:set_size(tw * fit, th * fit)
+    bitmap:set_center(w / 2, top + content_h / 2)
+    return true
+end
+
+if BlackMarketGuiSlotItem and _hu37_has_method(BlackMarketGuiSlotItem, "set_highlight") and not BlackMarketGuiSlotItem._hu37_armor_highlight_patched then
+    BlackMarketGuiSlotItem._hu37_armor_highlight_patched = true
+    local old_highlight = BlackMarketGuiSlotItem.set_highlight
+    function BlackMarketGuiSlotItem:set_highlight(highlight, instant)
+        if not self._loading_texture and _hu37_layout_crew_armor(self, highlight) then return end
+        return old_highlight(self, highlight, instant)
+    end
+end
+
 if BlackMarketGuiSlotItem and _hu37_has_method(BlackMarketGuiSlotItem, "texture_loaded_clbk") and not BlackMarketGuiSlotItem._hu37_texture_rect_patched then
     BlackMarketGuiSlotItem._hu37_texture_rect_patched = true
     local _hu37_old_texture_loaded_clbk = BlackMarketGuiSlotItem.texture_loaded_clbk
     function BlackMarketGuiSlotItem:texture_loaded_clbk(texture_idstring, ...)
+        self._hu37_armor_rect = nil
         _hu37_old_texture_loaded_clbk(self, texture_idstring, ...)
         local data = self._data
         if not data or not self._bitmap or not alive(self._bitmap) then return end
@@ -1085,6 +1152,7 @@ if BlackMarketGuiSlotItem and _hu37_has_method(BlackMarketGuiSlotItem, "texture_
             self._text_in_mid = true
             return
         end
+        if _hu37_layout_crew_armor(self, self._highlighted) then return end
         if rect then
             -- U37's native bitmap supports set_texture_rect(x,y,w,h);
             -- set_image(texture) in the original callback does not crop.
