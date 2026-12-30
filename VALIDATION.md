@@ -1,10 +1,9 @@
-# Henchmen 0.10.23-alpha
+# Henchmen 0.10.24-alpha
 
 - Target game version 37.1
-- 61 Lua files parsed and 30 standalone tests passed
-- 32 duplicate GUI implementations consolidated; 759 runtime Lua lines removed
-- Classic SuperBLT update and download manager tested with mocked HTTP, files and UI
-- Install ZIP with 46 files; all CRCs and individual source bytes verified
-- SHA-256 `fa6522c51fd947d3c33623c0acabd498fd3bd13e774aa170cbdbfd9347c5b734`
+- 61 Lua syntax checks and 30 standalone regression tests passed
+- Native crew slot selection, mini-icon path, late class replacement, and restricted weapon text tested with mocks
+- Install ZIP: 46 files, one Henchmen root; all source bytes and CRCs verified
+- SHA-256 `d09b6d749f23ddb9c003974f2bec9959fd493acb662640446d39ec41e4491c1c`
 
-See [CODE_AUDIT.md](CODE_AUDIT.md) and [TESTING.md](TESTING.md). Live game rendering, gameplay and auto-update installation remain outstanding.
+See [TESTING.md](TESTING.md). Live game visual verification remains outstanding.

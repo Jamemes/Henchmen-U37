@@ -1,3 +1,10 @@
+# Validation for 0.10.24-alpha
+
+- Compared against the pinned Update 37.1 native BlackMarketGuiTabItem:init slot selection and BlackMarketGuiSlotItem:init mini_icons rectangle code.
+- Replaced the early constructor monkey patch with per-row unique_slot_class selection at native tab population. Tests exercise late slot definition, replacement between pages, native mini-icon placement, skill/ability art and visible fallback when geometry is unavailable. Ordinary inventories retain the unmodified native slot class.
+- Crew inventory details test validates incompatible weapon lock icon suppression only during text layout, restoration of the original lock_texture, warning text and ordinary inventory behavior.
+- All 30 standalone Lua regressions and 61 syntax checks passed. Live test: restart the game, open Crew Skill and Crew Ability, confirm icons, switch gear and inspect the Armor page and a restricted weapon.
+
 # Validation for 0.10.23-alpha
 
 - See CODE_AUDIT.md for quantified cleanup and retained compatibility paths. All 30 standalone Lua tests pass.

@@ -433,7 +433,21 @@ if BlackMarketGui and not BlackMarketGui._hu37_populate_crew_page then
         for _, item in ipairs(data) do
             for i = #item, 1, -1 do item[i] = nil end
             item.double_click_btn = nil
-            if item.empty_slot then item.mid_text = nil end
+            if item.hu37_crew_icon then
+                if HenchmenU37.install_crew_art_slot() then
+                    item.unique_slot_class = "HenchmenCrewArtSlotItem"
+                else
+                    item.bitmap_texture = nil
+                    local label = item.hu37_icon_fallback or item.name_localized or ""
+                    item.mid_text = {
+                        noselected_text = label, selected_text = label,
+                        noselected_color = tweak_data.screen_colors.button_stage_3,
+                        selected_color = tweak_data.screen_colors.button_stage_2
+                    }
+                end
+            elseif item.empty_slot then
+                item.mid_text = nil
+            end
         end
     end
 end
@@ -512,43 +526,42 @@ if BlackMarketGui and _hu37_has_method(BlackMarketGui, "show_btns") and not Blac
     end
 end
 
--- The native slot constructor normally assumes every icon is a texture.
--- For these two crew grids only, draw the original DDS alpha-mask art directly
--- in the native slot panel after its normal setup. No affecting player items.
-if BlackMarketGuiSlotItem and _hu37_has_method(BlackMarketGuiSlotItem, "init") and not BlackMarketGuiSlotItem._hu37_crew_art_patched then
-    BlackMarketGuiSlotItem._hu37_crew_art_patched = true
-    local original_init = BlackMarketGuiSlotItem.init
-    function BlackMarketGuiSlotItem:init(main_panel, data, x, y, w, h, ...)
-        local art_id = data and data.hu37_crew_icon
-        if art_id then
-            -- No bitmap or streaming spinner: this icon is native geometry.
-            data.bitmap_texture = nil
-            data.hu37_texture_rect = nil
-        end
-        original_init(self, main_panel, data, x, y, w, h, ...)
-        if not art_id or not alive(self._panel) then return end
-        local draw = HenchmenU37.create_crew_art
-        if draw then
-            self._hu37_crew_art = draw(self._panel, art_id, math.min(self._panel:w(), self._panel:h()) * 0.8, 1)
-        end
-        if not self._hu37_crew_art then
-            -- Always display readable names even if GUI setup is exceptional.
+-- Native BlackMarketGuiTabItem:init picks a per-row unique_slot_class
+-- from _G immediately after on_create_func. Resolve the live native base
+-- there, even when BlackMarketGuiSlotItem was defined after this adapter.
+-- The real U37.1 constructor draws untextured mini_icons as GUI rectangles.
+function HenchmenU37.install_crew_art_slot()
+    local base = BlackMarketGuiSlotItem
+    if not _hu37_has_method(base, "init") or type(class) ~= "function" then return false end
+    if HenchmenCrewArtSlotItem and HenchmenCrewArtSlotItem._hu37_native_base == base then return true end
+    local slot = class(base)
+    slot._hu37_native_base = base
+
+    function slot:init(main_panel, data, x, y, w, h, ...)
+        data.bitmap_texture = nil
+        data.hu37_texture_rect = nil
+        local draw = HenchmenU37.crew_art_mini_icons
+        local ok, icons
+        if type(draw) == "function" then ok, icons = pcall(draw, data.hu37_crew_icon, w, h) end
+        if ok and type(icons) == "table" and #icons > 0 then
+            data.mini_icons = icons
+            data.mid_text = nil
+        else
+            -- If geometry is unavailable, let native init create the label.
+            -- Never leave a selectable but invisible grid cell.
+            data.mini_icons = nil
             local label = data.hu37_icon_fallback or data.name_localized or ""
             data.mid_text = {
                 noselected_text = label, selected_text = label,
                 noselected_color = tweak_data.screen_colors.button_stage_3,
                 selected_color = tweak_data.screen_colors.button_stage_2
             }
-            local t = self._panel:text({
-                name = "text", text = label, align = "center", vertical = "center",
-                font = tweak_data.menu.pd2_medium_font, font_size = tweak_data.menu.pd2_medium_font_size,
-                color = data.mid_text.noselected_color, layer = 2, wrap = true, word_wrap = true
-            })
-            t:grow(-10, -10)
-            t:move(5, 5)
-            self._text_in_mid = true
         end
+        return base.init(self, main_panel, data, x, y, w, h, ...)
     end
+
+    HenchmenCrewArtSlotItem = slot
+    return true
 end
 
 -- The old stock armor art has a large transparent border, and the native
@@ -646,7 +659,7 @@ if BlackMarketGui and _hu37_has_method(BlackMarketGui, "set_info_text") and not 
         local page = tab and tab._data
         local item = self._slot_data
         if page and page._hu37_populate and item and id == 3 and item.lock_text then
-            text = item.lock_text
+            text = item.lock_text .. "\n"
         elseif page and page._hu37_populate and page.identifier == BlackMarketGui.identifiers.custom and item then
             if id == 1 then
                 text = item.name_localized or ""
@@ -658,5 +671,27 @@ if BlackMarketGui and _hu37_has_method(BlackMarketGui, "set_info_text") and not 
             end
         end
         return set_info_text(self, id, text, color)
+    end
+end
+
+
+-- The old info layout positions the lock bitmap in the same line as field 3.
+-- The fixed native indentation is too narrow for our restriction warning.
+-- Omit only that redundant info bitmap; keep the slot lock icon and message.
+if BlackMarketGui and _hu37_has_method(BlackMarketGui, "update_info_text") and not BlackMarketGui._hu37_lock_info_patched then
+    BlackMarketGui._hu37_lock_info_patched = true
+    local original = BlackMarketGui.update_info_text
+    function BlackMarketGui:update_info_text(...)
+        local tab = self._tabs and self._tabs[self._selected]
+        local item = self._slot_data
+        if tab and tab._data and tab._data._hu37_populate and item and item.lock_text then
+            local texture = item.lock_texture
+            item.lock_texture = true
+            local ok, err = pcall(original, self, ...)
+            item.lock_texture = texture
+            if not ok then error(err, 0) end
+            return
+        end
+        return original(self, ...)
     end
 end

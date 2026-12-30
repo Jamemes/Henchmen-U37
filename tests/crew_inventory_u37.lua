@@ -12,7 +12,7 @@ end
 Application = {error = function(_, msg, detail) error(msg .. " " .. tostring(detail)) end}
 WalletGuiObject, MenuCallbackHandler = {}, {}
 MenuComponentManager = {mouse_pressed = function() error("wheel escaped the crew menu") end}
-tweak_data = {menu = {}, gui = {}, upgrades = {}, blackmarket = {characters = {russian = {}}, armors = {
+tweak_data = {menu = {}, gui = {}, upgrades = {}, screen_colors = {button_stage_3="normal",button_stage_2="selected"}, blackmarket = {characters = {russian = {}}, armors = {
     level_1 = {sequence = "var_model_01", name_id = "light"}
 }}, weapon = {amcar = {category = "assault_rifle"}, pistol = {category = "pistol"},
     rifle = {categories = {"snp"}}}, hud_icons = {get_icon_data = function(_, key)
@@ -57,6 +57,11 @@ BlackMarketGui = {
         tab[2] = {name = "empty", slot = 3, empty_slot = true, unlocked = true, "m_buy"}
     end,
     set_info_text = function(_, id, text) return text end,
+    update_info_text = function(self)
+        local item=self._slot_data
+        self.info_lock_bitmap = item.lock_texture and item.lock_texture ~= true
+        self.info_warning = self:set_info_text(3, self.info_lock_bitmap and "     " or "")
+    end,
     show_btns = function(self, slot) self.action = slot._data[1] end,
     reload = function(self) self.reloaded = true end
 }
@@ -124,6 +129,16 @@ assert(tab[1].name == "level_1")
 crew:open_weapon_category_menu("primaries", 1)
 tab, gui = build_tab()
 assert(tab[1].hu37_default_weapon and tab[1].equipped and tab[2].buttons[1] == "w_equip" and not tab[2][1] and not tab[3].unlocked and tab[4].unlocked)
+gui._tabs,gui._selected,gui._slot_data={{_data=tab}},1,tab[3]
+local lock=tab[3].lock_texture
+gui:update_info_text()
+assert(not gui.info_lock_bitmap and gui.info_warning==tab[3].lock_text.."\n")
+assert(tab[3].lock_texture==lock)
+local normal={lock_texture="native",lock_text="native warning"}
+local ordinary=setmetatable({_tabs={{_data={}}},_selected=1,_slot_data=normal},{__index=BlackMarketGui})
+ordinary:update_info_text()
+assert(ordinary.info_lock_bitmap and ordinary.info_warning=="     " and normal.lock_texture=="native")
+
 local crafted = {
     primaries = {{factory_id = "rifle", weapon_id = "amcar", blueprint = {"barrel"}, texture_switches = {barrel = "red"}}},
     masks = {[2] = {mask_id = "test_mask", blueprint = {pattern = {id = "stripes"}}}}

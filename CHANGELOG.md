@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.24-alpha
+
+- Fix invisible Crew Skill and Crew Ability picker images by using U37.1's native per-row slot class and non-textured mini-icon rectangle drawing, rather than an early global slot constructor hook. Original source artwork and screen-resolution filtering are retained; unavailable geometry falls back to readable names.
+- Rename Armor Model to Armor throughout the English and Russian crew menus.
+- Prevent overlapping incompatible-weapon warning and lock icon in the crew inventory details; keep the lock indicator on the weapon tile.
+- All 30 standalone Lua tests pass, including late native slot definition/reload and both crew grids. Actual in-game rendering still requires validation.
+
 ## 0.10.23-alpha
 
 - Code audit: consolidate 32 duplicated crew menu implementations into the ported class; stop the delayed compatibility hook from overwriting them. Remove the unreachable modern weapon-buy helper, dead locals, and duplicate dice mask data. Preserve all guarded native and fallback manager paths.

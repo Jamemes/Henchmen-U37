@@ -82,28 +82,94 @@ local row,icon,kind=parent:_add_bitmap_panel(p,{hu37_crew_icon="empty",hu37_fall
 assert(kind=="art" and #icon.rects>0)
 row,icon,kind=parent:_add_bitmap_panel(p,{texture="invisible",hu37_crew_icon="crew_inspire",hu37_fallback_text="Inspire"})
 assert(kind=="art" and #icon.rects>0)
--- Run actual native slot bridge from the game entry point, isolating other slots.
+-- Reproduce the target native tab lifecycle: it invokes on_create_func,
+-- then resolves unique_slot_class from _G and calls :new. The native slot
+-- class may only become available after the compatibility loader ran.
 local native_calls=0
-BlackMarketGuiSlotItem={init=function(self,main,data,x,y,w,h)
-    native_calls=native_calls+1
-    self._panel=panel(w,h)
-    self._data=data
-    if data.hu37_crew_icon then assert(not data.bitmap_texture and not data.hu37_texture_rect) end
-end}
-_hu37_has_method=function(c,n)return type(c[n])=="function"end
-run(excerpt(compat,"-- The native slot constructor normally assumes","if BlackMarketGuiSlotItem and _hu37_has_method(BlackMarketGuiSlotItem, \"texture_loaded_clbk\")"))
--- Reproduce all eight invisible cells in the reported screenshot.
-for i=1,8 do
-    local data={name=ids[i],name_localized=ids[i],equipped=i==7}
-    HenchmenU37.crew_grid_item_icon(data,"invisible",{0,0,128,128})
-    assert(data.hu37_crew_icon==ids[i] and not data.bitmap_texture)
-    local slot={}
-    BlackMarketGuiSlotItem.init(slot,p,data,0,0,132,72)
-    assert(slot._hu37_crew_art and #slot._hu37_crew_art.rects>0)
+local function native_class()
+    local cls={}
+    function cls:init(main,data,x,y,w,h)
+        native_calls=native_calls+1
+        self._panel=panel(w,h)
+        self._data=data
+        if data.hu37_crew_icon then
+            assert(not data.bitmap_texture and not data.hu37_texture_rect)
+        end
+        -- U37.1 native non-textured mini_icons semantics: rect at padding + left/top.
+        for _,r in ipairs(data.mini_icons or {}) do
+            assert(not r.texture and not r.text and r.layer==1 and r.blend_mode=="add")
+            self._panel:rect({x=5+r.left,y=5+r.top,w=r.w,h=r.h,alpha=r.alpha,color=r.color})
+        end
+        self.mid_text=data.mid_text
+    end
+    function cls:new(...)
+        local instance=setmetatable({}, {__index=self})
+        instance:init(...)
+        return instance
+    end
+    return cls
+end
+class=function(base)
+    local cls={}
+    for k,v in pairs(base) do cls[k]=v end
+    return cls
+end
+_hu37_has_method=function(c,n)return type(c)=="table" and type(c[n])=="function"end
+BlackMarketGui={}
+BlackMarketGuiSlotItem=nil
+run(excerpt(compat,"if BlackMarketGui and not BlackMarketGui._hu37_populate_crew_page then","-- Add the custom inventory identifier"))
+run(excerpt(compat,"-- Native BlackMarketGuiTabItem:init picks","-- The old stock armor art"))
+assert(not HenchmenU37.install_crew_art_slot())
+local function build_tab(ids,category)
+    local data={_hu37_populate=function(rows)
+        for i,id in ipairs(ids) do
+            rows[i]={name=id,name_localized=id,category=category,equipped=i==7}
+            HenchmenU37.crew_grid_item_icon(rows[i],"invisible",{0,0,128,128})
+        end
+    end}
+    BlackMarketGui:_hu37_populate_crew_page(data)
+    return data
+end
+local function make_slot(data)
+    local cls=data.unique_slot_class and _G[data.unique_slot_class] or BlackMarketGuiSlotItem
+    return cls:new(p,data,0,0,132,72)
+end
+BlackMarketGuiSlotItem=native_class()
+local original_init=BlackMarketGuiSlotItem.init
+local skills=build_tab({(unpack or table.unpack)(ids,1,8)},"skill")
+for i,data in ipairs(skills) do
+    assert(data.unique_slot_class=="HenchmenCrewArtSlotItem")
+    local slot=make_slot(data)
+    assert(#slot._panel.rects>0 and not slot.mid_text)
     assert(data.equipped==(i==7))
 end
+assert(BlackMarketGuiSlotItem.init==original_init)
+local initial=HenchmenCrewArtSlotItem
+local has_art=HenchmenU37.has_crew_art
+HenchmenU37.has_crew_art=nil
+local no_helper=build_tab({"crew_healthy"},"skill")
+assert(no_helper[1].hu37_crew_icon=="crew_healthy" and no_helper[1].unique_slot_class)
+HenchmenU37.has_crew_art=has_art
+-- Simulate native class redefinition/reload between menus.
+BlackMarketGuiSlotItem=native_class()
+local abilities=build_tab({(unpack or table.unpack)(ids,9,16)},"ability")
+assert(HenchmenCrewArtSlotItem~=initial)
+for _,data in ipairs(abilities) do
+    local slot=make_slot(data)
+    assert(#slot._panel.rects>0 and not slot.mid_text)
+end
+-- Absent, stale or throwing art helpers must never produce blank cells.
+local original=HenchmenU37.crew_art_mini_icons
+for _,mode in ipairs({"absent","empty","throw"}) do
+    if mode=="absent" then HenchmenU37.crew_art_mini_icons=nil
+    elseif mode=="empty" then HenchmenU37.crew_art_mini_icons=function()return {}end
+    else HenchmenU37.crew_art_mini_icons=function()error("renderer failed")end end
+    local slot=make_slot(skills[1])
+    assert(slot.mid_text and slot.mid_text.noselected_text=="crew_healthy")
+    assert(not skills[1].bitmap_texture)
+end
+HenchmenU37.crew_art_mini_icons=original
 local native={name="ordinary_weapon",bitmap_texture="native_weapon"}
-local slot={}
-BlackMarketGuiSlotItem.init(slot,p,native,0,0,132,72)
-assert(native.bitmap_texture=="native_weapon" and not slot._hu37_crew_art and native_calls==9)
-print("PASS: 17 distinct source icons, texture-independent crew rows and all eight reported grid cells, native inventory unchanged")
+local slot=make_slot(native)
+assert(native.bitmap_texture=="native_weapon" and #slot._panel.rects==0 and native_calls==20)
+print("PASS: original icons, native unique-slot selection after late class definition/reload, all skill and ability cells, visible fallback, ordinary inventory unchanged")

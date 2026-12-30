@@ -790,7 +790,8 @@ function HenchmenU37.crew_grid_item_icon(item, texture, rect)
     item.hu37_icon_fallback = item.name_localized
     -- U37 can report a valid DDS entry and nonzero dimensions yet render the
     -- whole atlas transparent. Bypass the native texture slot entirely.
-    if HenchmenU37.has_crew_art and HenchmenU37.has_crew_art(item.name) then
+    if item.category == "skill" or item.category == "ability"
+        or HenchmenU37.has_crew_art and HenchmenU37.has_crew_art(item.name) then
         item.hu37_crew_icon = item.name
         item.bitmap_texture = nil
         item.hu37_texture_rect = nil
@@ -1141,7 +1142,7 @@ function CrewManagementGui:create_suit_button(panel, index)
         armor_data = tweak_data.blackmarket and tweak_data.blackmarket.armors and tweak_data.blackmarket.armors[armor_id]
     end
     local name = _hu37_gui_localized(armor_data and armor_data.name_id, armor_id)
-    local category_text = managers.localization.to_upper_text and managers.localization:to_upper_text("hu37_armor_slot") or _hu37_gui_localized("hu37_armor_slot", "ARMOR MODEL")
+    local category_text = managers.localization.to_upper_text and managers.localization:to_upper_text("hu37_armor_slot") or _hu37_gui_localized("hu37_armor_slot", "ARMOR")
     local texture = "guis/textures/pd2/blackmarket/icons/armors/" .. tostring(armor_id)
 
     return CrewManagementGuiLoadoutItem:new(self, panel, {
@@ -1699,7 +1700,7 @@ function CrewManagementGui:open_suit_menu(index)
         custom_unselect = callback(self, self, "select_armor_variant", index)
     }
     new_node_data.topic_id = "hu37_armor_slot"
-    new_node_data.topic_params = {weapon_category = _hu37_gui_localized("hu37_armor_slot", "Armor model")}
+    new_node_data.topic_params = {weapon_category = _hu37_gui_localized("hu37_armor_slot", "Armor")}
     self:_hu37_open_inventory(new_node_data)
 end
 

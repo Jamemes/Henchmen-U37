@@ -293,7 +293,7 @@ local function _refresh_nodes(menu)
     local armor_name = armor_data and armor_data.name_id and _safe_text(armor_data.name_id, _safe_text("hu37_unknown_armor", "Unknown armor")) or _safe_text("hu37_unknown_armor", "Unknown armor")
     _new_item(appearance, "hu37_character", _safe_text("hu37_character", "Character") .. ": " .. tostring(preferred), "henchmen_u37_open_characters")
     _new_item(appearance, "hu37_mask", _safe_text("hu37_mask", "Mask") .. ": " .. tostring(mask_name), "henchmen_u37_open_masks")
-    _new_item(appearance, "hu37_armor", _safe_text("hu37_armor_variant", "Armor model") .. ": " .. tostring(armor_name), "henchmen_u37_open_armor")
+    _new_item(appearance, "hu37_armor", _safe_text("hu37_armor_variant", "Armor") .. ": " .. tostring(armor_name), "henchmen_u37_open_armor")
     _new_item(appearance, "hu37_appearance_back", managers.localization:text("menu_back"), nil, {back = true, last_item = true})
 
     local equipment = _get_or_create_node(menu, EQUIPMENT_NODE, "hu37_section_equipment")

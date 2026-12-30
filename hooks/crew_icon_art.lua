@@ -133,6 +133,36 @@ return function(masks)
         return rects
     end
 
+    -- Native U37.1 slot initialization supports non-textured mini_icons.
+    -- Generate centered rectangle configs for that exact draw path, not a
+    -- separate panel whose lifetime/layer depends on a monkey-patched init.
+    function HenchmenU37.crew_art_mini_icons(id, width, height)
+        if not masks[id] or type(width) ~= "number" or type(height) ~= "number"
+            or width <= 10 or height <= 10 then return nil end
+        local scale = screen_scale()
+        local real_size = max(1, round(min(width, height) * 0.75 * scale))
+        local dimension = min(MAX_SIZE, real_size)
+        local virtual_size = real_size / scale
+        local left, top = (width - virtual_size) / 2 - 5, (height - virtual_size) / 2 - 5
+        local boundaries = {}
+        for i = 0, dimension do
+            boundaries[i] = round(i * real_size / dimension) / scale
+        end
+        local result = {}
+        for _, r in ipairs(rectangles_for(id, dimension)) do
+            local x, y = boundaries[r[1]], boundaries[r[2]]
+            local w, h = boundaries[r[1] + r[3]] - x, boundaries[r[2] + r[4]] - y
+            if w > 0 and h > 0 then
+                result[#result + 1] = {
+                    left = left + x, top = top + y, w = w, h = h,
+                    alpha = r[5] / LEVELS, color = Color.white,
+                    layer = 1, blend_mode = "add"
+                }
+            end
+        end
+        return #result > 0 and result or nil
+    end
+
     function HenchmenU37.create_crew_art(parent, id, size, layer)
         if not masks[id] or not parent or type(size) ~= "number" or size <= 0 then return nil end
         local icon
