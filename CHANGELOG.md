@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.25-alpha
+
+- Fix the underlying Crew Skill and Crew Ability icon loader failure on classic SuperBLT: global dofile executes scripts but discards all return values. The mask data and renderer installer now register through the shared mod namespace, so the original artwork initializes without relying on module return values.
+- Retain the original 128x128 source alpha masks, native grid rectangles, quality filtering, and Armor/weapon-warning fixes.
+- Log successful artwork initialization and missing loader data. Extend the full picker regression to simulate classic SuperBLT dofile dropping all results; all 30 Lua tests pass. Live Diesel rendering still requires confirmation.
+
 ## 0.10.24-alpha
 
 - Fix invisible Crew Skill and Crew Ability picker images by using U37.1's native per-row slot class and non-textured mini-icon rectangle drawing, rather than an early global slot constructor hook. Original source artwork and screen-resolution filtering are retained; unavailable geometry falls back to readable names.

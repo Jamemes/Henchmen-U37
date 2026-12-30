@@ -1,9 +1,9 @@
-# Henchmen 0.10.24-alpha
+# Henchmen 0.10.25-alpha
 
 - Target game version 37.1
 - 61 Lua syntax checks and 30 standalone regression tests passed
-- Native crew slot selection, mini-icon path, late class replacement, and restricted weapon text tested with mocks
+- Classic SuperBLT zero-return dofile behavior reproduced in full crew artwork and grid regression
 - Install ZIP: 46 files, one Henchmen root; all source bytes and CRCs verified
-- SHA-256 `d09b6d749f23ddb9c003974f2bec9959fd493acb662640446d39ec41e4491c1c`
+- SHA-256 `91731c42de5b24e2a5f8817fe7a6a1788f2a2bc417cad50b70ee77ee6e09bc05`
 
 See [TESTING.md](TESTING.md). Live game visual verification remains outstanding.

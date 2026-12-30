@@ -2,7 +2,7 @@
     "name": "Henchmen",
     "description": "Customize up to three AI teammates in the Crew Management menu: characters, crafted weapons, masks, armor, crew skills and abilities. Designed for PAYDAY 2 Update 37.1.",
     "author": "Jamemes",
-    "version": "0.10.24-alpha",
+    "version": "0.10.25-alpha",
     "blt_version": 2,
     "updates": [
         {

@@ -1,3 +1,10 @@
+# Validation for 0.10.25-alpha
+
+- Root cause confirmed against early-pd2-superblt revision 71eae36b4932bbfc8510f14ec2166cfcaf1d7f65, src/InitiateState.cpp luaF_dofile: the native global wrapper requests zero results from lua_pcall and returns zero. The separate blt.vm.dofile is not the same function. Previous tests used normal Lua dofile and masked this incompatibility.
+- The actual startup helper and both native picker paths in tests/crew_art_native.lua now execute through a function that discards every dofile return value. Assert original artwork initialized, all 17 source masks retained, both skill and ability grids render nonempty native mini-icons, and repeated menu entry does not reload the helper.
+- Generated mask data verified from the original DDS source using tools/build_crew_icon_art.py. All 30 standalone regression tests and 61 syntax checks passed.
+- Live verification: restart game, inspect Crew Skill and Crew Ability. Look for [Henchmen] Original crew artwork initialized (classic dofile-compatible) in the BLT log.
+
 # Validation for 0.10.24-alpha
 
 - Compared against the pinned Update 37.1 native BlackMarketGuiTabItem:init slot selection and BlackMarketGuiSlotItem:init mini_icons rectangle code.

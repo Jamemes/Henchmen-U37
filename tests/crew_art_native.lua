@@ -23,8 +23,22 @@ end,create_entry=function(self,ext,id,file)
 end}
 TextureCache={retrieve=function(self,id) assert(registered[id]) end}
 tweak_data={hud_icons={},upgrades={crew_skill_definitions={},crew_ability_definitions={}}}
+local original_dofile=dofile
+-- early-pd2-superblt InitiateState.cpp luaF_dofile: lua_pcall requests
+-- zero results and the C wrapper returns zero. Reproduce it exactly.
+dofile=function(path)
+    original_dofile(path)
+    return
+end
+local logs={}
+log=function(s) logs[#logs+1]=s end
 dofile("hooks/crew_icons.lua")
 assert(HenchmenU37.ensure_crew_icons(""))
+assert(#logs==1 and logs[1]:find("initialized",1,true))
+assert(type(HenchmenU37._crew_icon_masks)=="table")
+assert(type(HenchmenU37._install_crew_art)=="function")
+assert(HenchmenU37.ensure_crew_icons("") and #logs==1, "do not reload on each menu")
+dofile=original_dofile
 assert(HenchmenU37.has_crew_art("crew_healthy"))
 assert(HenchmenU37.crew_empty_icon==nil)
 

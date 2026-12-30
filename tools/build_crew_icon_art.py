@@ -35,12 +35,13 @@ with Image.open(ROOT / "assets/guis/textures/pd2/add_icon.dds") as im:
 lines = [
     "-- Generated from original user-supplied DDS assets by tools/build_crew_icon_art.py.",
     "-- Each mask stores every source 8-bit alpha value, at 128x128. No resampling.",
-    "return {",
+    "HenchmenU37 = HenchmenU37 or {}",
+    "local masks = {",
 ]
 for name, mask in data.items():
     lines.append("    " + name + " = [[")
     lines.extend(mask[i:i + DIM].hex() for i in range(0, len(mask), DIM))
     lines.append("]],")
-lines.append("}")
+lines.extend(["}", "HenchmenU37._crew_icon_masks = masks", "return masks"])
 (ROOT / "hooks/crew_icon_masks.lua").write_text("\n".join(lines) + "\n", encoding="utf-8")
 print("Generated", len(data), "full-resolution masks;", sum(map(len, data.values())), "exact alpha samples")

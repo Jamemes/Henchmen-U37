@@ -101,7 +101,7 @@ local function screen_scale()
     return 1, 0, 0
 end
 
-return function(masks)
+local function install(masks)
     HenchmenU37 = HenchmenU37 or {}
     local decoded, cache = {}, {}
 
@@ -207,3 +207,8 @@ return function(masks)
         return nil
     end
 end
+-- Classic SuperBLT's global dofile discards all results. Publish the entry
+-- point through the shared mod table as well as returning it for plain Lua.
+HenchmenU37 = HenchmenU37 or {}
+HenchmenU37._install_crew_art = install
+return install

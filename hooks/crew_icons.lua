@@ -90,14 +90,34 @@ local function _register_atlas(icons, definitions, definitions_by_cell, prefix, 
 end
 
 function HenchmenU37.ensure_crew_icons(mod_path)
-    -- The actual crew skill/ability artwork is rendered without any texture
-    -- dependency; load the generated alpha-mask geometry before GUI creation.
-    if not HenchmenU37.has_crew_art and type(mod_path) == "string" then
-        local ready, masks = pcall(dofile, mod_path .. "hooks/crew_icon_masks.lua")
-        if ready and type(masks) == "table" then
-            local loaded, install = pcall(dofile, mod_path .. "hooks/crew_icon_art.lua")
-            if loaded and type(install) == "function" then
-                pcall(install, masks)
+    -- Classic SuperBLT replaces global dofile with luaF_dofile:
+    -- lua_pcall(L, 0, 0, errorhandler) followed by return 0. A successful
+    -- execution therefore returns NO module value. Both files publish
+    -- their data/entry point via HenchmenU37, regardless of dofile ABI.
+    local function art_ready()
+        return type(HenchmenU37.has_crew_art) == "function"
+            and type(HenchmenU37.create_crew_art) == "function"
+            and type(HenchmenU37.crew_art_mini_icons) == "function"
+            and HenchmenU37.has_crew_art("crew_healthy")
+            and HenchmenU37.has_crew_art("crew_inspire")
+            and HenchmenU37.has_crew_art("empty")
+    end
+    if not art_ready() and type(mod_path) == "string" then
+        HenchmenU37._crew_icon_masks = nil
+        HenchmenU37._install_crew_art = nil
+        pcall(dofile, mod_path .. "hooks/crew_icon_masks.lua")
+        pcall(dofile, mod_path .. "hooks/crew_icon_art.lua")
+        if type(HenchmenU37._crew_icon_masks) == "table"
+            and type(HenchmenU37._install_crew_art) == "function" then
+            pcall(HenchmenU37._install_crew_art, HenchmenU37._crew_icon_masks)
+        end
+        if type(log) == "function" then
+            if art_ready() then
+                log("[Henchmen] Original crew artwork initialized (classic dofile-compatible)")
+            else
+                log("[Henchmen] Original crew artwork unavailable; masks=" ..
+                    type(HenchmenU37._crew_icon_masks) .. ", installer=" ..
+                    type(HenchmenU37._install_crew_art))
             end
         end
     end
@@ -105,8 +125,7 @@ function HenchmenU37.ensure_crew_icons(mod_path)
     if not td or not td.hud_icons or not td.upgrades then return false end
     local icons = td.hud_icons
 
-    local has_art = HenchmenU37.has_crew_art and HenchmenU37.has_crew_art("crew_healthy")
-        and HenchmenU37.has_crew_art("crew_inspire")
+    local has_art = art_ready()
     -- On the verified native GUI path these atlases are not loaded at all.
     -- Retain the prior bitmap implementation only if the helper is absent.
     local has_skills = has_art or _register_texture(mod_path, assets.skills)
