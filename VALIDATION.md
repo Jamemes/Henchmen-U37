@@ -1,11 +1,10 @@
-# Henchmen U37 0.10.20-alpha
+# Henchmen U37 0.10.21-alpha
 
 - Target game version 37.1
 - 59 Lua files parsed and 29 standalone tests passed
-- 25 BLT hooks, 5 runtime helpers and 107 matched localization keys
-- 18 original DDS-derived alpha masks including the dice icon; crew armor layout and progression verified
-- Seven native bullet damage intervals from 0 to 0.35 seconds; all ordinary ICTV hurt animations suppressed
+- Original 64×64 dice rendered directly in all three Character Priority slots; no shared icon helper required
+- 18 original DDS-derived alpha masks, armor progression, damage intervals and other prior regressions checked
 - Install ZIP with 43 files; all CRCs and individual source bytes verified
-- SHA-256 `cf525018ef7d7eb969bc74cbd1beedf2f128dd18b02289c176e2f5f353158236`
+- SHA-256 `33cd769095dc0bae1dcf28c0bdbb09d69d6b2b19137f81818f9135ad137f0976`
 
-See [TESTING.md](TESTING.md). Live engine rendering, gameplay and multiplayer performance remain outstanding.
+See [TESTING.md](TESTING.md). Live game rendering remains outstanding.

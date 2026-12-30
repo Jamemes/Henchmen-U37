@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.21-alpha
+
+- Fix Character Priority showing Automatic character labels instead of dice. Draw the original 64×64 dice directly in the native row from 754 exact-alpha nonoverlapping rectangles. The random slot has no dependency on the shared crew-art helper or missing modern texture and no text fallback.
+- Test the actual three-profile priority population when the helper is missing, stale or errors, reconstruct each displayed icon against the original source, and retain existing armor/weapon behavior. All 29 Lua tests pass.
+
 ## 0.10.20-alpha
 
 - Scale the native Team AI bullet damage interval with equipped armor: 0 / 0.04 / 0.08 / 0.12 / 0.18 / 0.25 / 0.35 seconds for levels 1–7. Host-received bullet reports share the same interval; the classic stronger-hit exception and actual damage amounts remain intact.

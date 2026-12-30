@@ -79,6 +79,53 @@ assert(b:bottom()<=second:h() and b:y()>=0)
 local hrow=object(nil,{w=0,h=64},"panel")
 local drow,dice,kind=owner:_add_bitmap_panel_row(hrow,{hu37_crew_icon="dice",hu37_fallback_text="Random"},64,64)
 assert(kind=="art" and #dice.rects>0 and hrow:w()==64)
+-- Real Character Priority population, not just calling a renderer that
+-- was manually installed by a test. Reproduce the reported fallback:
+-- no modern texture, stale/absent generic icon helpers, all profiles random.
+local function verify_original_dice(row)
+    local source_hex=dofile("hooks/crew_icon_masks.lua").dice:gsub("%s","")
+    local source=source_hex:gsub("%x%x",function(v)return string.char(tonumber(v,16))end)
+    local pixels={}
+    for _,r in ipairs(row.rects) do
+        assert(r.x%1==0 and r.y%1==0 and r.w%1==0 and r.h%1==0)
+        for y=r.y,r.y+r.h-1 do
+            for x=r.x,r.x+r.w-1 do
+                local i=y*64+x+1
+                assert(not pixels[i],"dice rectangles overlap")
+                pixels[i]=math.floor(r.alpha*255+0.5)
+            end
+        end
+    end
+    for y=0,63 do
+        for x=0,63 do
+            assert((pixels[y*64+x+1] or 0)==source:byte((y*2)*128+x*2+1))
+        end
+    end
+end
+verify_original_dice(dice)
+local generic=HenchmenU37.create_crew_art
+local saved_db=DB
+CriminalsManager={MAX_NR_TEAM_AI=3}
+managers.blackmarket={preferred_henchmen=function() return nil end}
+for _,mode in ipairs({"missing","stale","error"}) do
+    if mode=="missing" then
+        HenchmenU37.create_crew_art=nil
+    elseif mode=="stale" then
+        HenchmenU37.create_crew_art=function()return nil end
+    else
+        HenchmenU37.create_crew_art=function()error("old art renderer must never be called for a dice")end
+    end
+    DB={has=function()error("random must never query missing modern texture") end}
+    local priority=object(nil,{w=0,h=64},"panel")
+    local images=owner:_populate_character_priority_row(priority,64)
+    assert(#images==0 and #priority.children==3 and priority:w()==192)
+    for i,row in ipairs(priority.children) do
+        assert(row.x0==(i-1)*64 and row.kind=="panel" and #row.rects==754 and #row.children==0)
+        verify_original_dice(row)
+    end
+end
+HenchmenU37.create_crew_art=generic
+DB=saved_db
 local crow,portrait,c_kind=owner:_add_bitmap_panel_row(hrow,{texture="character",hu37_fallback_text="Character"},64,64)
 assert(c_kind=="bitmap" and crow:x()==64 and portrait:x()+portrait:w()/2==32)
 local missing,label,fallback=owner:_add_bitmap_panel_row(hrow,{hu37_crew_icon="not_present",hu37_fallback_text="Random"},64,64)

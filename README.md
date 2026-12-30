@@ -4,7 +4,7 @@ An independent PAYDAY 2 mod project targeting **Update 37.1**.
 
 ## Installation
 
-[Download the 0.10.20-alpha build](https://github.com/Jamemes/Henchmen-U37/raw/refs/heads/main/dist/Henchmen-U37-0.10.20-alpha.zip). Extract the archive into the PAYDAY 2 `mods` directory with SuperBLT installed. Check that `mods/Henchmen-U37/mod.txt` is directly inside the mod folder. Keep only one active copy. Restart the game and open **CREW MANAGEMENT** directly below **SKILLS** on the main menu.
+[Download the 0.10.21-alpha build](https://github.com/Jamemes/Henchmen-U37/raw/refs/heads/main/dist/Henchmen-U37-0.10.21-alpha.zip). Extract the archive into the PAYDAY 2 `mods` directory with SuperBLT installed. Check that `mods/Henchmen-U37/mod.txt` is directly inside the mod folder. Keep only one active copy. Restart the game and open **CREW MANAGEMENT** directly below **SKILLS** on the main menu.
 
 For a Git installation, clone this repository directly into `mods/Henchmen-U37` and use `git pull --ff-only` to update. The repository root contains the complete mod.
 
@@ -14,7 +14,7 @@ For a Git installation, clone this repository directly into `mods/Henchmen-U37` 
 - Original port baseline: `steam-test1/Payday-2-LuaJIT-Complete`, commit `e3a8b6168a8dca75ebe741cd77babd1080904032` (`248.2`, 2026-09-25).
 - Crew selection, weapon category and upgrade value checks against Update 250.1 used [this revision](https://github.com/steam-test1/Payday-2-LuaJIT-Complete/commit/f5715bdb25303d18d08fe1d1a5e0f0d8b959fde6).
 
-## Current alpha scope (0.10.20-alpha)
+## Current alpha scope (0.10.21-alpha)
 
 - Adds a **CREW MANAGEMENT** entry immediately after **SKILLS** in the start menu and ports the original modern PAYDAY 2 `CrewManagementGui` screen when the target build does not provide it natively.
 - Reuses Update 37.1's existing `MenuComponentManager`, `BlackMarketGui`, wallet component, inventory slot rendering and menu input. The compatibility layer checks for each class/method before adding only the missing pieces; an existing native implementation takes precedence.
@@ -85,3 +85,7 @@ See [TESTING.md](TESTING.md) for checks and outstanding game tests. Use an offli
 - Armor now adds a native bullet damage interval and gradually reduces ordinary stagger animations. Suit: 0 seconds; Lightweight Ballistic Vest: 0.04; Ballistic Vest: 0.08; Heavy Ballistic Vest: 0.12; Flak Jacket: 0.18; Combined Tactical Vest: 0.25; Improved Combined Tactical Vest: 0.35. ICTV does not play ordinary hurt animations; real incapacitation and special effects still apply. Stronger hits may bypass the ordinary interval as in the classic game.
 - Crew equipment follows the player's current progression, including Juggernaut for ICTV. Locked weapon/armor snapshots reset to defaults on a completed load, skill revocation or Infamy/reset without touching the player's crafted inventory.
 - Original random-character dice art is restored and armor thumbnails no longer overlap other loadout rows or the equipped label. Native player inventory remains unaffected.
+
+## 0.10.21-alpha
+
+- Render the original random-character dice in Character Priority directly in the native row from the supplied 64×64 DDS alpha data. No texture database, shared crew icon loader or text fallback is involved for random characters. Restart the game to ensure the class is reloaded.
